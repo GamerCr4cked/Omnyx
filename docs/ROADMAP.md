@@ -1,0 +1,272 @@
+# ROADMAP — OMNYX
+
+Milestones, in order. Each one ends with something that runs.
+
+---
+
+## How this works
+
+- **Each milestone is playable.** Not "done" in the sense of finished — playable in the sense that you can launch it and do something.
+- **No milestone starts before the previous one is playable.** This is the rule that keeps a nine-arc game from collapsing into an unfinished engine.
+- **Arcs 2–9 are content work**, not engine work. By the time Arc 2 begins, the engine should be frozen except for bug fixes and the one system each arc introduces.
+
+---
+
+## M0 — Scaffold
+
+**Goal:** a window opens and closes cleanly.
+
+- [x] Project folders created per `TECH.md`
+- [x] `requirements.txt`, venv, `.gitignore`
+- [x] `main.py` boots a 1280×720 window with a 640×360 render surface
+- [x] Fixed-timestep loop with `F3` debug overlay
+- [x] Palette module and bitmap font
+- [x] Git repository initialised
+
+**Done when:** `python main.py` shows a coloured window with an FPS counter.
+
+**Built:** `game/core/{app,loop,input,scene,font,palette,log,rng}.py` and `game/boot_scene.py`. Loop is capped by `Clock.tick(60)` and fed through the fixed-step accumulator. `--selftest N` runs headless, `--screenshot PATH` saves the final canvas, `--debug` starts with F3 on.
+
+**Known cut:** the bitmap font falls back to uppercase for lowercase glyphs. Real lowercase arrives with dialogue in M1.
+
+---
+
+## M1 — Runtime core
+
+**Goal:** you can walk around a map.
+
+- [ ] Grid math (`tile → world`, `world → tile`)
+- [ ] Map loader and JSON schema
+- [ ] Pre-rendered layer rendering
+- [ ] Camera with follow and clamp
+- [ ] Player actor: 4-way movement, facing, bump, step animation
+- [ ] Collision from the collision layer
+- [ ] Doors with fade transition and return stack
+- [ ] One test map with a house interior
+
+**Done when:** you can walk out of a house, across a village, and back in.
+
+---
+
+## M2 — The party
+
+**Goal:** it feels like a group, not a character with followers.
+
+- [ ] Snake-trail follow
+- [ ] Companion actor with per-character animation
+- [ ] Behaviour stack: follow → combat → instinct
+- [ ] The four personality profiles (Fen, Mira, Ysolde, Bram)
+- [ ] Instinct system: climb, scent, illusion, force, magic
+- [ ] Visual instinct feedback (icon, walk to object, animation)
+- [ ] `Q` hold/engage command
+
+**Done when:** four companions follow into a house, and Mira automatically climbs a ledge while Bram smashes a rock in the same room.
+
+---
+
+## M3 — Combat and magic
+
+**Goal:** fights are short, readable, and fun.
+
+- [ ] Player attack + cast, facing-based, cooldown
+- [ ] Enemy base with `idle → alert → chase → attack → recover`
+- [ ] Companion auto-combat per stance
+- [ ] Health, damage, knockback, invulnerability, hitstop
+- [ ] Downed state and revival
+- [ ] Mana and spell system with `opens` tags
+- [ ] First three enemies + one boss archetype
+- [ ] Dream resource, pending-change queue, and one working anchor
+- [ ] Tether resource and the graded loss-of-control hooks
+- [ ] Death → respawn at safe point
+
+**Done when:** a wolf pack can kill you, and you can kill it back.
+
+---
+
+## M4 — World SDK
+
+**Goal:** the platform can load a world it has never seen.
+
+- [ ] `world.json` manifest parsing
+- [ ] Condition/flag evaluator
+- [ ] Dialogue runtime with portraits, choices, tokens
+- [ ] Banter system
+- [ ] Quest and side-story runtime
+- [ ] Map mutation overlays
+- [ ] `tools/validate.py`
+- [ ] `tools/new_world.py`
+- [ ] `_template` world that exercises every feature
+
+**Done when:** `_template` runs and validates, and it contains no Exile content.
+
+---
+
+## M5 — Hub and saving
+
+**Goal:** it is a platform, not a program.
+
+- [ ] Hub scene with world library tiles
+- [ ] Cover art, title, blurb, progress display
+- [ ] Profile/slot management per world
+- [ ] Save/load with atomic writes and versioning
+- [ ] Autosave on map change
+- [ ] `Esc` menu with journal, party, items, map, options
+
+**Done when:** launch → pick Exile → play → save → quit → relaunch → continue.
+
+---
+
+## M6 — Exile, Arc 1
+
+**Goal:** the first hour is genuinely good.
+
+- [ ] Playable dream sequence
+- [ ] Ren's house, three examinable objects
+- [ ] The accusation scene with dialogue and one meaningful choice
+- [ ] Exile sequence and party formation
+- [ ] Hollowbrook village map (60×40) with 4 interiors
+- [ ] The road and first camp
+- [ ] Stage mode renderer, `camp_night` set, one directed camp scene
+- [ ] Tutorial wolf fight
+- [ ] Emberlight granted; first bramble opened
+- [ ] First Dreamreach puzzle — open one door from inside the dream
+- [ ] Two side stories: *The Well Witch*, *One Last Look*
+- [ ] Arc 1 flags recorded for later arcs
+
+**Done when:** a person who has never seen it can play Arc 1 start to finish without being told what to do.
+
+---
+
+## M7 — Arc 1 polish and first exe
+
+**Goal:** something you can hand to someone.
+
+- [ ] All placeholder art regenerated and consistent
+- [ ] Ambient audio and SFX pass
+- [ ] Balance pass on combat and XP
+- [ ] Playtest notes actioned
+- [ ] PyInstaller onedir build
+- [ ] Icon
+- [ ] README for players
+
+**Done when:** `Omnyx.exe` runs on a clean Windows machine and Arc 1 is completable.
+
+---
+
+## M8 — Arcs 2–6
+
+**Goal:** the locked half of the story exists.
+
+Repeat per arc:
+
+- [ ] Map set (hub + dungeon + interiors)
+- [ ] Character arc beats and dialogue
+- [ ] New system from `DESIGN.md`
+- [ ] Boss
+- [ ] 3–5 side stories
+- [ ] Map mutations for previously visited locations
+- [ ] Dreamreach sequence wherever the arc's story uses it
+- [ ] Arc-opening and closing Stage scenes
+- [ ] Validate + playtest
+
+**Order:** 2 → 3 → 4 → 5 → 6, in that order, because each arc reveals information the next one needs.
+
+**Done when:** the party reaches Thornfield and Bram's arc resolves.
+
+---
+
+## M9 — Arcs 7–9
+
+**Goal:** finish the story.
+
+**This milestone begins with a design decision:** the ending has not been chosen. Before any of Arc 7 is built, we pick:
+
+1. What the wound under Hollowbrook actually is
+2. What Osric did forty years ago to the last person Nature chose
+3. Which of the three endings ship — and whether all three do
+4. What the bond values change about the final choice
+
+Then the arcs are built to that decision, so nothing has to be rewritten.
+
+- [ ] Ending decided and written down
+- [ ] Arc 7 — the dream
+- [ ] Arc 8 — Osric
+- [ ] Arc 9 — homecoming, all three endings implemented
+- [ ] Full-game balance pass
+- [ ] Full-story continuity pass (every reveal checked against earlier arcs)
+
+**Done when:** the last arc ends, and the credits can roll.
+
+---
+
+## M10 — A second world
+
+**Goal:** prove the platform.
+
+- [ ] A small world, 30–60 minutes, a different genre
+- [ ] Built only from SDK features
+- [ ] No engine changes permitted
+- [ ] Ships in the hub next to Exile
+
+**Done when:** the second world was made without touching `game/runtime/`.
+
+If that requires engine changes, the SDK is wrong and we fix the SDK, not the world.
+
+---
+
+## M11 — Studio (optional, long-term)
+
+A built-in world editor: paint tiles, place objects, write dialogue, test-play, export a folder.
+
+- [ ] Tile painting
+- [ ] Collision painting
+- [ ] Object placement
+- [ ] Dialogue editor
+- [ ] Playtest button
+- [ ] Export to `worlds/`
+
+This is the largest single milestone and is explicitly allowed to be cut.
+
+---
+
+## M12 — Release
+
+- [ ] Performance pass against `TECH.md` budgets
+- [ ] Save migration tested from every prior version
+- [ ] Accessibility: text speed, shake and flash toggles, colour-blind safety on HP bars
+- [ ] Portable zip + installer
+- [ ] Trailer/itch page if desired
+
+---
+
+## Current position
+
+```
+M0  Scaffold            [x] done 2026-12-08
+M1  Runtime core        [ ]
+M2  Party               [ ]
+M3  Combat              [ ]
+M4  SDK                 [ ]
+M5  Hub + save          [ ]
+M6  Arc 1               [ ]
+M7  Polish + exe        [ ]
+M8  Arcs 2-6            [ ]
+M9  Arcs 7-9            [ ]
+M10 Second world        [ ]
+M11 Studio              [ ]
+M12 Release             [ ]
+```
+
+---
+
+## Open questions to settle before they block work
+
+| Question | Blocks | Settle by |
+|---|---|---|
+| Ending: what is under Hollowbrook? | M9 | before M8 starts |
+| Does the player name Ren, or is he fixed? | M6 | before M6 |
+| Inventory scope — how many item slots? | M5 | before M5 |
+| Can companions be permanently lost? | M8 | before M8 |
+| Difficulty options? | M7 | before M7 |
+
+None of these block M0–M4.

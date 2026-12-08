@@ -1,0 +1,399 @@
+# CONTENT — OMNYX
+
+How a world is packaged, authored, and loaded. This document is the platform's actual API.
+
+Anything written here must work for a world that is not Exile.
+
+---
+
+## 1. A world is a folder
+
+```
+worlds/exile/
+  world.json              manifest
+  characters/             one JSON per character
+  maps/                   one JSON per map
+  dialogue/               one JSON per conversation
+  quests/                 one JSON per quest or side story
+  stages/                 parallax sets for Stage-mode scenes
+  spells/                 spell definitions
+  items/                  item definitions
+  audio/                  music and sfx
+  assets/                 images (or a shared pack reference)
+  cover.png               library tile art
+```
+
+Drop the folder into `worlds/` and the hub lists it. No registration step, no build tool.
+
+---
+
+## 2. `world.json`
+
+```json
+{
+  "id": "exile",
+  "title": "Exile",
+  "version": "0.1.0",
+  "runtime": "grid2d",
+  "author": "",
+  "engine": ">=0.1.0",
+  "blurb": "A mage is exiled from the only home he remembers.",
+  "cover": "cover.png",
+  "start_map": "hollowbrook_house",
+  "start_x": 5,
+  "start_y": 6,
+  "start_facing": "down",
+  "entry_story": "arc1",
+  "characters": ["ren", "fen", "mira", "ysolde", "bram"],
+  "playable": "ren",
+  "party_start": [],
+  "asset_pack": "default"
+}
+```
+
+`asset_pack` lets a world reuse the engine's built-in placeholder art (`default`) instead of shipping its own.
+
+`runtime` selects which engine plays the world. **`grid2d` is the only runtime implemented in v1.** The hub is runtime-agnostic — it lists and launches worlds without knowing how they play — so a 3D runtime, a card game runtime, or a visual-novel runtime can be added later without changing the library, the save manager, or the world format.
+
+---
+
+## 3. Map format
+
+```json
+{
+  "id": "hollowbrook",
+  "name": "Hollowbrook",
+  "type": "town",
+  "width": 60,
+  "height": 40,
+  "tile": 32,
+  "music": "audio/hollowbrook.ogg",
+  "ambient": "audio/wind.ogg",
+  "instincts": true,
+  "palette": ["grass", "grass_tall", "dirt", "stone", "water", "tree", "wall", "roof", "door", "fence"],
+  "layers": {
+    "ground": [ /* width*height ints, row-major */ ],
+    "decor":  [ /* width*height ints, -1 for empty */ ],
+    "collision": [ /* width*height ints, 1 = blocked */ ]
+  },
+  "objects": [
+    {
+      "type": "door", "id": "door_ren_house",
+      "x": 18, "y": 12,
+      "to_map": "hollowbrook_house", "to_x": 5, "to_y": 6, "facing": "up",
+      "transition": "fade"
+    },
+    {
+      "type": "npc", "id": "npc_mira",
+      "char": "mira", "x": 22, "y": 19, "facing": "left",
+      "dialogue": "mira_gate_1",
+      "condition": { "flags": { "arc": "1" } }
+    },
+    {
+      "type": "trigger", "id": "trg_exile",
+      "x": 8, "y": 20, "w": 3, "h": 2,
+      "on_enter": "cutscene_exile"
+    },
+    {
+      "type": "spawn", "id": "default", "x": 20, "y": 18
+    },
+    {
+      "type": "breakable", "id": "rock_1", "x": 31, "y": 9, "tag": "breakable",
+      "removes_collision": true
+    }
+  ]
+}
+```
+
+**Layer encoding:** row-major arrays of integers, `-1` meaning empty. Simple and debuggable. If map files ever get large, add an optional RLE variant — the loader should accept both from day one by key name (`layers` vs `layers_rle`).
+
+**Object types the runtime must support:**
+
+| Type | Purpose |
+|---|---|
+| `door` | map transition, with return-stack memory |
+| `npc` | a character placed on the map with dialogue |
+| `trigger` | fires a script/flag on step |
+| `spawn` | named respawn/teleport target |
+| `breakable` | destroyed by Bram's instinct |
+| `climbable` | climbed by Mira's instinct |
+| `false_wall` | revealed by Ysolde's instinct |
+| `hidden` | revealed by Fen's instinct |
+| `seal` | opened by a spell with matching `opens` tag |
+| `item` | pickup |
+| `sign` | readable text |
+| `dream_anchor` | a dream object that can write a change back into the real world |
+
+### Dream maps
+
+A map with `"type": "dream"` is the dream vision of another map, not a new place. It reuses the real map's geometry and adds dream-only objects.
+
+```json
+{
+  "id": "hollowbrook_dream",
+  "type": "dream",
+  "of_map": "hollowbrook",
+  "palette_override": "dream_cold",
+  "anchors": [
+    {
+      "id": "anc_well_lid",
+      "x": 24, "y": 30,
+      "real_object": "well_lid",
+      "actions": ["open"],
+      "cost": 1,
+      "permanent": true
+    }
+  ]
+}
+```
+
+**Rules enforced by the validator:**
+
+- every `anchor.real_object` must exist on `of_map`
+- every `action` must be one of `open`, `reveal`, `repair`, `read`
+- `of_map` must be a map the player has visited (checked at runtime, not validation)
+- dream maps never contain `door` objects — you leave a dream by waking, not by walking
+
+Worlds may add custom `data` to any object; the runtime passes it through untouched.
+
+---
+
+## 4. Character format
+
+```json
+{
+  "id": "bram",
+  "name": "Bram",
+  "race": "superhuman",
+  "role": "vanguard",
+  "age": 37,
+  "portrait": "assets/bram_portrait.png",
+  "sprite": "assets/bram_sheet.png",
+  "stats": { "hp": 140, "atk": 18, "def": 12, "spd": 3 },
+  "ai": {
+    "follow_distance": 3,
+    "stance": "vanguard",
+    "avoid_tags": ["ren_spell"],
+    "charge_enemies": true
+  },
+  "instinct": { "type": "force", "range": 2, "tags": ["breakable", "barrier"] },
+  "dialogue": { "voice": "gruff", "banter_rate": 0.4 }
+}
+```
+
+The runtime reads `ai` and `instinct` as generic behaviours. It does not know that Bram is a swordsman — `stance: vanguard` and `instinct.type: force` are what matter.
+
+---
+
+## 5. Dialogue format
+
+```json
+{
+  "id": "mira_gate_1",
+  "lines": [
+    { "speaker": "osric", "text": "Ren of Hollowbrook. You stand accused of cursing this village." },
+    { "speaker": "mira",  "text": "He didn't do anything! I was with him!" },
+    {
+      "speaker": "ren",
+      "text": "Say it to my face, then.",
+      "choices": [
+        { "text": "I have done nothing.", "goto": "calm" },
+        { "text": "Who told you this?",  "goto": "press", "set": { "asked_who": true } }
+      ]
+    },
+    { "label": "calm",  "speaker": "osric", "text": "Then why did the well turn black?" },
+    { "label": "press", "speaker": "osric", "text": "That is not your concern. Leave." }
+  ]
+}
+```
+
+**Supported per line:**
+
+| Key | Meaning |
+|---|---|
+| `speaker` | character id, or `narrator` |
+| `text` | body text with tokens |
+| `portrait` | override |
+| `choices` | branch list |
+| `set` | flags to set on display |
+| `goto` / `label` | jumps |
+| `if` | condition to show/fire |
+| `sfx` / `music` | audio cues |
+| `shake` / `flash` | camera effects |
+| `wait` | pause in ms |
+
+**Tokens:** `{player}`, `{party}`, `{flag:name}`, `{item:name}`, `{if flag:name}…{else}…{end}`.
+
+**Banter** uses the same structure with a single line and a `banter: true` flag, so the runtime routes it into the walking bubble system instead of the dialogue box.
+
+---
+
+## 6. Quest and side-story format
+
+```json
+{
+  "id": "side_well_witch",
+  "title": "The Well Witch",
+  "type": "side",
+  "giver": "npc_marra",
+  "unlocks": { "after_arc": 1, "before_arc": 2 },
+  "requires": { "flags": { "exiled": true } },
+  "map": "hollowbrook",
+  "steps": [
+    { "id": "hear_rumor",  "text": "Ask Marra about the well." },
+    { "id": "meet_child",  "text": "Find who is down there.",
+      "condition": { "flags": { "hear_rumor": true } } },
+    { "id": "fetch_rope",  "text": "Bring a rope from the shop." },
+    { "id": "resolve",     "text": "Decide what to do about it.",
+      "choices": ["tell_marra", "keep_secret"] }
+  ],
+  "reward": { "xp": 40, "flags": { "well_resolved": true } }
+}
+```
+
+Side stories **must not** be required by any main-story condition. This is enforced by the SDK validator.
+
+---
+
+## 7. Map mutation
+
+Maps change between arcs. Rather than duplicating a whole map, a world declares overlays:
+
+```json
+{
+  "map": "hollowbrook",
+  "overlays": [
+    {
+      "id": "post_exile",
+      "when": { "flags": { "arc": ">1" } },
+      "collision": [ { "x": 8, "y": 20, "w": 2, "h": 3, "value": 1 } ],
+      "decor": [ { "x": 14, "y": 9, "tile": "rubble" } ],
+      "objects_add": [ { "type": "npc", "char": "osric", "x": 20, "y": 16 } ],
+      "objects_remove": ["npc_mira"]
+    }
+  ]
+}
+```
+
+Overlays are applied in declaration order on load. Conditions use the same flag evaluator as everything else.
+
+This is how the world is allowed to visibly heal, burn, or rebuild without doubling the map count.
+
+---
+
+## 8. Spells and items
+
+```json
+{
+  "id": "emberlight",
+  "name": "Emberlight",
+  "school": "fire",
+  "mana": 6,
+  "cooldown": 350,
+  "damage": 8,
+  "range": 3,
+  "projectile": { "speed": 8, "sprite": "fx/ember" },
+  "opens": ["bramble", "dark"],
+  "description": "A small flame. Burns away what has grown over the road."
+}
+```
+
+Items follow the same pattern: id, name, stack size, use effect, description. Key items are non-consumable and flag-gated.
+
+---
+
+## 9. Stage sets
+
+A **stage set** is a folder of parallax layers plus slot metadata. Used by Stage-mode scenes (`SYSTEMS.md §9`).
+
+```
+stages/camp_night/
+  set.json
+  back.png
+  mid.png
+  floor.png
+  fore.png
+  light.png
+```
+
+```json
+{
+  "id": "camp_night",
+  "size": [640, 360],
+  "layers": [
+    { "file": "back.png",  "scroll": 0.15 },
+    { "file": "mid.png",   "scroll": 0.45 },
+    { "file": "floor.png", "scroll": 1.00 },
+    { "file": "fore.png",  "scroll": 1.40 }
+  ],
+  "light":   { "colour": "#FFB56B", "intensity": 0.4 },
+  "grade":   "warm_night",
+  "particles": "embers",
+  "slots":   { "back": 0.72, "mid": 0.86, "front": 1.00 }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `layers[].scroll` | parallax multiplier — below 1 sits further back, above 1 is foreground |
+| `slots` | vertical position (0 = top, 1 = bottom) for each depth slot |
+| `light` | key-light tint and strength |
+| `grade` | named colour grade from the palette |
+| `particles` | optional ambient particle layer |
+
+**Scale per slot:** `back` 1×, `mid` 2×, `front` 3×. Integer only.
+
+**Validator rules:**
+
+- every `file` must exist and share the same `size`
+- `slots` must contain exactly `back`, `mid`, `front`
+- `grade` must be defined in the palette
+- a stage set referenced by any scene must exist
+
+Stage sets are world content. The engine ships three generic ones (`_empty`, `_interior`, `_exterior`) so a new world can make Stage scenes before it has art.
+
+---
+
+## 10. Art pipeline
+
+All placeholder art is **generated**, not drawn by hand, by `tools/make_art.py`.
+
+- A single palette module defines every colour. Nothing outside the palette.
+- Tiles are 32×32, drawn procedurally with dithering and 2–3 colours per material.
+- The character generator produces 4 directions × 4 frames from a parameterised body plan (human, wolf, cat, elf, superhuman), so all five main characters are visually consistent.
+- Output is a single atlas per world plus a JSON frame map.
+- Everything is deterministic; regenerate at any time and get byte-identical results.
+
+**Why generated:** the world can be fully playable before a single art asset is bought, and real art can replace the atlas without touching code.
+
+**Style targets:**
+- Exterior: desaturated, cool, heavy shadow, 2–3 tones per material
+- Interior: warm amber light, higher contrast, visible floor detail
+- Characters: 1.5 tiles tall (48 px), feet anchored to the bottom of the tile
+
+---
+
+## 11. Authoring conventions
+
+- Every id is `snake_case`, prefixed by type when ambiguous (`npc_mira`, `door_house`, `trg_exile`).
+- Maps are authored at a size that suits their role: towns 50–80 wide, interiors 10–20, dungeons 40–60.
+- Every map has at least one `spawn` named `default`.
+- Every door has a corresponding door back. The SDK validator checks for orphan doors.
+- Dialogue ids are `speaker_context_#` (`osric_gate_1`).
+- Flags are namespaced by arc when they are arc-local (`arc3_collector_met`).
+
+---
+
+## 12. Validation
+
+`tools/validate.py` runs before every build and fails on:
+
+- missing asset files referenced by any JSON
+- doors with no return door
+- dialogue `goto` targets that do not exist
+- quests whose `requires` include a main-story flag exclusively
+- spells that grant both damage and no `opens` (a spell must do one or the other)
+- maps with mismatched layer sizes
+- characters with an `instinct.type` the runtime does not implement
+
+The validator is the contract. If a world validates, the runtime can play it.

@@ -1,0 +1,272 @@
+# TECH — OMNYX
+
+Stack, architecture, rendering, packaging.
+
+---
+
+## 1. Stack
+
+| Item | Choice | Why |
+|---|---|---|
+| Language | Python 3.12 | Already installed, fast to iterate |
+| Engine | `pygame-ce` | Maintained pygame fork, better scaling and performance |
+| Platform | Windows 10/11 | Target; the code stays portable anyway |
+| Packaging | PyInstaller | Produces a real `.exe` |
+| Art generation | Pillow | Deterministic placeholder tilesets and sprites |
+| Tuning/animation | JSON | No build step between authoring and playing |
+
+`requirements.txt`:
+
+```
+pygame-ce>=2.5
+pillow>=10.0
+```
+
+No other runtime dependencies. Keep it that way.
+
+---
+
+## 2. Display
+
+| Property | Value |
+|---|---|
+| Internal resolution | 640×360 |
+| Window | 1280×720 (×2, integer, nearest-neighbour) |
+| Tile size | 32 px → 20×11.25 tiles visible |
+| Frame rate | 60 FPS, fixed timestep |
+| Fullscreen | togglable, letterboxed, integer scale only |
+
+Render everything to a 640×360 surface, then blit it to the window scaled ×2 (or ×3/×4 on bigger displays). Never scale individual sprites — that is what causes shimmer.
+
+---
+
+## 3. Architecture
+
+Four layers. Dependency only flows downward.
+
+```
++--------------------------------------------------+
+|  HUB          library, profiles, settings         |  <- pygame scenes
++--------------------------------------------------+
+|  RUNTIME      scenes, actors, combat, ui, save    |  <- knows no world
++--------------------------------------------------+
+|  SDK          world loading, validation, types    |  <- the platform API
++--------------------------------------------------+
+|  WORLDS       data on disk (maps, dialogue, ...)  |  <- content
++--------------------------------------------------+
+```
+
+**The rule that must survive contact with reality:** nothing in `game/runtime` or below may import from `worlds/`. Enforced by a unit test that greps the runtime tree for the string `exile` and for any world id.
+
+### File structure
+
+```
+Omnyx/
+  main.py                  entry point; boots the hub
+  requirements.txt
+  build.ps1
+  omnyx.spec               PyInstaller spec
+
+  game/
+    core/
+      app.py               application shell, scene stack
+      loop.py              fixed-step loop
+      input.py             key state, buffered presses
+      camera.py
+      scene.py             base scene class
+      assets.py            textures, fonts, audio cache
+      audio.py
+      palette.py
+      rng.py
+      logging.py
+
+    hub/
+      hub_scene.py         library UI
+      world_tile.py
+      profiles.py
+
+    runtime/
+      world_state.py       flags, inventory, party, time
+      map_loader.py
+      map_render.py        pre-rendered layer surfaces
+      grid.py              tile math, collision
+      actors/
+        actor.py
+        player.py
+        companion.py
+        enemy.py
+        follow.py          snake trail
+        ai.py              behaviour stack
+        instincts.py
+      combat/
+        attack.py
+        damage.py
+        health.py
+        projectiles.py
+      magic/
+        spell.py
+        effects.py
+      ui/
+        dialogue.py
+        banter.py
+        hud.py
+        menus.py
+        journal.py
+      transitions.py
+      save.py
+      script.py            cutscene/trigger runner
+
+    sdk/
+      manifest.py          world.json parsing
+      schema.py            dataclasses + defaults
+      validate.py          the contract from CONTENT.md
+      loader.py            world -> runtime objects
+      conditions.py        flag expression evaluator
+
+  worlds/
+    exile/                 World #1
+    _template/             a minimal world used by tests
+
+  assets/
+    shared/                fonts, ui, default placeholder art
+    default_atlas/         generated tiles and sprites
+
+  tools/
+    make_art.py
+    validate.py
+    new_world.py           scaffolds a world folder
+    map_editor.py          (phase 8)
+
+  tests/
+    test_grid.py
+    test_save.py
+    test_conditions.py
+    test_runtime_isolation.py
+```
+
+---
+
+## 4. Rendering
+
+**Map layers are pre-rendered.** On map load, `ground` and `decor` are blitted once into a single surface the size of the map (60×40 tiles = 1920×1280 px, trivial for a GPU-backed surface). Each frame, the camera blits one viewport-sized rectangle from it.
+
+- `collision` is never drawn.
+- Actors and objects are drawn on top, sorted by `y`.
+- Interiors render a black surround outside their bounds.
+- Weather/lighting overlays (post-launch) go on a separate transparent layer.
+
+**Sprite animation** is driven by an explicit clock, not frame count, so 60 fps and 144 Hz monitors behave identically.
+
+**Stage mode** is a separate renderer on the same surface: parallax layers, depth-scaled sprites (integer only), light particles, grade and vignette. It shares the palette and the 640×360 target and nothing else. It is a camera and a compositor, not a second game.
+
+**Fonts:** one bitmap font generated at 8 px and 16 px sizes, scaled by the same integer factor as everything else. No TTF at runtime, no anti-aliasing, no blur.
+
+---
+
+## 5. Update loop
+
+```
+poll input
+  |
+update world state (fixed 1/60 step, repeat if behind)
+  |  player movement -> companions -> instincts -> actors -> combat -> triggers
+  |
+render (uncapped within vsync)
+```
+
+- Fixed accumulation loop with a max of 5 catch-up steps to avoid spiral-of-death.
+- Movement, AI and combat all tick at 60 Hz; animations interpolate.
+- Input is edge-triggered where it matters (`Enter`, attack) and held-state where it does not (movement).
+
+---
+
+## 6. Save format
+
+```json
+{
+  "version": 1,
+  "world": "exile",
+  "saved_at": "2026-12-07T21:00:00",
+  "playtime": 4830,
+  "map": "hollowbrook",
+  "x": 20, "y": 18, "facing": "down",
+  "flags": { "exiled": true, "arc": 2, "bram_trust": 3 },
+  "items": { "rope": 2, "shard_memory_1": 1 },
+  "party": { "ren": { "hp": 80, "spells": ["emberlight"] }, "bram": { "trust": 3 } },
+  "quests": { "side_well_witch": { "state": "done" } },
+  "visited_maps": ["hollowbrook", "hollowbrook_house"]
+}
+```
+
+- Written to `%APPDATA%/Omnyx/saves/<world>/slot_<n>.json`.
+- Atomic write (temp file + replace) so a crash cannot corrupt a save.
+- `version` drives a migration table; loading an older save runs migrations in order.
+
+---
+
+## 7. Performance targets
+
+| Target | Budget |
+|---|---|
+| Frame time | < 6 ms at 640×360 with 4 companions, 8 enemies, 1 map |
+| Map load | < 150 ms |
+| Save | < 20 ms |
+| Memory | < 250 MB |
+| Cold start | < 2.5 s (onedir) |
+
+Measured with a debug overlay (`F3`): frame time, entity count, map name, memory.
+
+If a target is missed, the first lever is always fewer per-frame allocations — reuse vectors, avoid constructing tuples in hot loops.
+
+---
+
+## 8. Packaging
+
+**Development:** run from source.
+
+**Release:** PyInstaller with a spec file, `--onedir` by default.
+
+Why `--onedir` and not `--onefile`:
+- onefile unpacks to a temp directory on every launch — several seconds of delay
+- onefile trips Windows antivirus heuristics far more often
+- onedir can be zipped into a portable folder, which is what players actually want
+
+Ship as `Omnyx/` with `Omnyx.exe` inside, plus a `.zip`. An optional onefile build exists for people who insist on a single file.
+
+**Bundle:** `worlds/`, `assets/`, and the runtime all go into the dist folder. Adding a world post-release is a folder drop, no rebuild.
+
+**Icon:** generated from the Ren sprite, 256×256 `.ico`.
+
+---
+
+## 9. Testing
+
+- **Unit:** grid math, condition evaluation, save round-trip, validator rules.
+- **Isolation:** a test that fails if `game/runtime/**` contains a world id string.
+- **Smoke:** boot the `_template` world, walk 20 tiles, enter a door, save, reload, verify state.
+- **World validation:** `tools/validate.py` runs on every world and is part of the build.
+- No automated UI testing. Manual playtest checklist per milestone instead.
+
+---
+
+## 10. Risks
+
+| Risk | Likelihood | Mitigation |
+|---|---|---|
+| Nine arcs is more content than expected | High | Arc 1 must be genuinely good before Arc 2 starts; side stories absorb extra ideas |
+| Procedural art looks bad | Medium | Palette discipline; replace atlas with real art if it becomes the bottleneck |
+| Companion AI feels dumb | High | Behaviour stack is small and tunable from JSON; playtest early, in Milestone 2 |
+| Instincts trivialise level design | Medium | Instincts are range-limited and visible; puzzles gate *which* companion is present |
+| Studio (world editor) balloons | High | It is last, and it is optional |
+| Python performance ceiling | Low | Grid RPG at 640×360 is far below the ceiling; profile before optimising |
+
+---
+
+## 11. Definition of done for v0.1
+
+- Hub launches, lists `exile` and `_template`
+- Exile Arc 1 playable start to finish
+- Four companions follow correctly and use instincts
+- Combat, dialogue, save/load all functional
+- `tools/validate.py` passes
+- `Omnyx.exe` runs on a clean Windows machine

@@ -1,0 +1,393 @@
+# SYSTEMS — OMNYX
+
+Every system the runtime provides to a world. Nothing here knows about Exile.
+
+---
+
+## 1. Movement
+
+Grid-locked, keyboard only.
+
+| Property | Value |
+|---|---|
+| Tile size | 32 px |
+| Step duration | 130 ms (8 frames @ 60 fps) |
+| Repeat delay | 220 ms after first step, then one step per 130 ms |
+| Directions | 4-way (up, down, left, right) — no diagonals |
+| Input | Arrows and WASD, fully interchangeable |
+
+**State of truth:** an actor is always on integer tile `(tx, ty)`. During a step, a visual offset is interpolated between the old and new tile. The tile is updated at the *start* of the step, and the offset animates to zero. This means pathing, collision, triggers and quests can never observe a floating position.
+
+**Facing** is a separate value, set by the direction of the last move, and used by:
+
+- interaction (`Enter` / `Space` targets the tile in front)
+- attack direction
+- dialogue portraits and sprite frame selection
+
+**Movement rules**
+
+- A step is refused if the target tile is blocked. The player keeps facing that direction (sprite turns, no movement) — this is the "bump" that makes a world feel solid.
+- Door tiles are walkable and fire a transition on arrival.
+- Trigger tiles fire on entering.
+- Holding two keys uses the most recently pressed axis; no diagonal sliding.
+- Movement is locked during dialogue, cutscenes and transitions.
+
+---
+
+## 2. Camera
+
+Follows the controlled actor with a smoothed lag (lerp factor `0.15`), snapped to whole pixels before rendering so pixel art never shimmers.
+
+- Clamped to map bounds. Maps smaller than the viewport are centred.
+- Interiors are sized to fit the viewport where possible, so no scrolling inside buildings.
+- Optional `camera_lock` per map for scripted sequences.
+- Screen shake: small impulse system used on hits and impacts.
+
+---
+
+## 3. Party follow
+
+The party follows in a **snake** along the player's exact historical path.
+
+- The player's tile history is stored in a ring buffer.
+- Companion *n* targets the position the player occupied *n × 2* tiles ago.
+- Companions move with the same 130 ms step, no pathfinding required — they walk where you walked.
+- If a companion is more than 8 tiles behind (e.g. after a cutscene teleport), they are warped to the correct slot.
+- Companions never block the player. The player can walk through them.
+
+This is deliberately cheap. It looks correct, it never fails to path, and it sells "we are a group" better than A* following does.
+
+---
+
+## 4. Companion AI
+
+Companions are **never directly controlled**. They run a small behaviour stack, evaluated each tick:
+
+```
+1. Scripted      — cutscene / forced behavior     (highest)
+2. Instinct      — automatic world interaction
+3. Combat        — engage, assist, retreat
+4. Follow        — return to snake slot
+5. Idle          — personality flavor           (lowest)
+```
+
+### Personality profiles
+
+Each companion declares a profile in its data file; the runtime supplies the generic behavior, the world supplies the character.
+
+| Companion | Follow distance | Combat stance | Quirk |
+|---|---|---|---|
+| Fen | tight (2 tiles) | interceptor — steps between enemies and Ren | never wanders |
+| Mira | wide (5 tiles) | flanker — goes around, pounces | attracted to interactable objects; auto-returns |
+| Ysolde | behind (1 tile) | support — debuffs, decoys, heals | retreats from enemies; intervenes on low party HP |
+| Bram | ahead (3 tiles) | vanguard — charges first | refuses to path within 1 tile of an active Ren spell |
+
+These values live in each character's JSON. The engine only understands the generic behaviors.
+
+### The one command
+
+The player has exactly one party command, bound to `Q`:
+
+- **Hold** — companions gather around Ren and stop engaging.
+- **Engage** — companions are released to fight at will.
+
+Default is Engage. Hold exists for stealth, puzzles, and pulling one enemy at a time.
+
+---
+
+## 5. Instincts
+
+The mechanic that replaces character switching.
+
+An instinct is a rule attached to a companion: *if this obstacle type is within N tiles and this companion is not busy, resolve it.* Handled automatically, with a short scripted animation so the player sees who did it.
+
+| Companion | Instinct | Target |
+|---|---|---|
+| Mira | climb | `climbable` tagged objects within 3 tiles |
+| Fen | scent | `hidden` trails/actors within 5 tiles |
+| Ysolde | illusion | `false_wall` / `concealed` within 4 tiles |
+| Bram | force | `breakable` within 2 tiles |
+| Ren | magic | `magic_seal` / `bramble` in the tile he is facing |
+
+**Rules**
+
+- Instincts never fire during combat, dialogue, or cutscenes.
+- Instincts are *visible*: a small icon appears over the companion and they walk to the object.
+- If the right companion is absent, the object stays inert — the obstacle is the puzzle.
+- Worlds may disable instincts per map (`"instincts": false`).
+
+This is the core of Exile's level design: **which companion you brought is the key.**
+
+---
+
+## 6. Combat
+
+Real-time, grid-native, Zelda-1 lineage.
+
+### Player
+
+- `J` / `Z` — attack or cast in the facing direction.
+- Spells cost mana; basic melee does not (Ren has a weak staff strike).
+- Attack hits the first enemy in the target tile, with a 1-tile reach for some spells.
+- Cooldown 300 ms, independent of movement — you can move while attacking.
+
+### Companions
+
+- Auto-attack adjacent enemies on their own cadence.
+- Follow their stance from §4: vanguard/ intercept/ flank/ support.
+- Cannot die permanently. At 0 HP they are **downed**: they kneel, stop acting, and revive after 8 seconds or when the fight ends.
+- Downed companions still count as present for instincts, but will not act.
+
+### Enemies
+
+- Move on the grid, one tile per AI tick.
+- Contact damage on stepping into a target tile.
+- Simple state machine: `idle → alert → chase → attack → recover`.
+- Optional `ranged` variant with a projectile that travels tile to tile.
+- Health bars only when damaged. No numbers floating by default.
+
+### Feel rules
+
+- 250 ms invulnerability after being hit, with a flash.
+- Knockback of 1 tile, and it obeys collision.
+- Hits produce: shake, sound, 60 ms hitstop, damage number (toggleable).
+- Fights should last 5–15 seconds for trash, 30–90 for bosses.
+
+### Death
+
+Ren at 0 HP → fade to black → respawn at the last safe point (last door entered or camp) with full HP and a small XP toll. No game over screen. The world is unkind, not punitive.
+
+---
+
+## 7. Magic
+
+The rule: **every spell is a weapon and a key.**
+
+A spell declares both a combat effect and a world interaction. The engine provides the vocabulary; the world chooses the combinations.
+
+| Field | Meaning |
+|---|---|
+| `damage` | combat damage, `0` if utility |
+| `range` | tiles |
+| `element` | fire, force, light, mind, etc. |
+| `mana` | cost |
+| `cooldown` | ms |
+| `opens` | list of map tags it can resolve (`bramble`, `magic_seal`, `dark`) |
+| `projectile` | optional travel behavior |
+
+**Exile's planned spell list (grows by arc):**
+
+| Spell | Arc | Combat | Opens |
+|---|---|---|---|
+| Emberlight | 1 | small fire bolt | bramble, dark |
+| Ward | 2 | damage shield | magic seals |
+| Sparkstep | 3 | short blink that damages what it passes | gaps, chasms |
+| Lantern | 4 | reveals invisible enemies | darkness zones |
+| Unmake | 7 | heavy single-target | dream geometry |
+
+Ren learns spells from arc rewards and optional side stories. Spells are permanent.
+
+---
+
+## 8. Nature and the Dreamreach
+
+**Nature** is the world's living pressure — the thing that makes things grow and keeps the ground honest. It is not a god, a church, or a voice with opinions. It wants the world to keep living, and it is not sentimental about how.
+
+**The Dreamreach** is its gift to Ren: the ability to act on a real place from inside a dream about it.
+
+### The loop
+
+1. Ren sleeps — at a bed, a shrine, or a campfire.
+2. The dream opens onto that place **as Nature sees it**: same grid, same layout, wrong light, and objects that are *more true* than their waking versions.
+3. Dream-actions on **anchors** are queued, not applied immediately.
+4. He wakes. The queue is applied. The place has changed.
+
+### Rules that keep it a puzzle
+
+- **He must have seen the place awake.** You cannot Dreamreach into a room you have never entered.
+- **Only anchors respond.** An anchor is a map object tagged `dream_anchor`. Everything else in the dream is scenery, information, or a lie.
+- **The dream is not a faithful copy.** It shows the place as it *was* or as it *should be*. A rubble wall in reality may stand whole in the dream. Never assume the dream is telling the truth.
+- **Dream is a resource.** Two or three dream-actions per sleep, separate from mana, refilled only by resting. Spend it on travel and you lose the ability to spend it on truth.
+- **Irreversible changes are announced** before they happen. The player is never cheated.
+
+### The four uses
+
+| Use | Example |
+|---|---|
+| **Open** | A door sealed in reality is open in the dream. Open it there, and it is open here. |
+| **Reveal** | Walk through a dream wall and learn what is behind it in the real room. |
+| **Repair** | A bridge whole in the dream can be "remembered" into stepping stones when he wakes. |
+| **Read** | The dream shows what happened here, and who has been here before. This is how the story is delivered. |
+
+### The cost — the Tether
+
+Two resources, deliberately different:
+
+| | **Dream** | **Tether** |
+|---|---|---|
+| What it is | fuel for Dreamreach | how much of Ren is still Ren |
+| Refills | by sleeping | by resting **with the party** |
+| Spent by | every dream action | leaning on Nature |
+
+Tether starts at 100 and falls as Ren gives himself to Nature. It recovers at camp, by talking to people, by being *known*. The party is mechanically what keeps Ren himself.
+
+### What losing control looks like
+
+As Tether falls, the game takes things away in graded steps:
+
+| Tether | Effect |
+|---|---|
+| 60 | After a Dreamreach, Ren walks two tiles on his own. Input locked for 1 s. |
+| 40 | A spell casts itself at the nearest enemy. No mana, no choice. |
+| 20 | Dialogue choices vanish for one line. Ren says something he did not choose. |
+| 10 | Short sequences where Nature moves Ren entirely and the player watches. |
+| 0 | A scripted story event. Nature uses him. Never random, always written. |
+
+**The player is never killed by losing control. They are made to watch.** That is worse, and it is the point.
+
+Recovery is always available — one camp scene, one side story, one night spent with the party. *Nature's grip is only as strong as Ren's loneliness.*
+
+### The visual bleed
+
+Below half Tether, the waking world keeps a faint dream overlay for a few seconds after any Dreamreach. Below a quarter, companions occasionally appear to him as dream-versions of themselves — slightly wrong, slightly too calm.
+
+Neither effect is dangerous. Both are unsettling, which is the point.
+
+### Runtime requirements
+
+- `dream` map type with a palette/shader overlay
+- `dream_anchor` objects linked to a real object, with an allowed-action list
+- a `dream` resource on the player, refilled by resting
+- a pending-change queue applied on waking, so nothing mutates mid-dream
+- re-entry mutation hooks for unstable tiles
+
+---
+
+## 9. Cinematic scenes — "Stage mode"
+
+Important story dialogue does not happen in the top-down grid. It opens into a **Stage scene**: a composed, parallax-lit, 2.5D conversation that reads as depth without a 3D engine.
+
+The camp is the flagship use. The party sits, the camera drifts, and the game is briefly a small film.
+
+### How it looks
+
+- The camera drops to a low, angled view of the set.
+- The set is built from **3–5 parallax layers**: back wall or sky, midground, floor, foreground silhouettes.
+- Characters stand in **depth slots** — `back`, `mid`, `front` — and scale by integer factors only (1×, 2×, 3×) so pixel art never blurs.
+- The speaker is lit; everyone else is darkened and slightly desaturated. That single effect is the whole depth of field.
+- A slow camera drift follows whoever is speaking.
+- Light particles (embers, dust, rain) sit on a layer between midground and foreground.
+- Vignette plus a two-colour grade carry the mood.
+
+### How it is directed
+
+Scenes are data, not code:
+
+```json
+{
+  "id": "camp_arc1",
+  "mode": "stage",
+  "set": "camp_night",
+  "cast": { "mira": "front", "fen": "mid", "ysolde": "mid", "bram": "back" },
+  "shots": [
+    { "line": "mira_01", "focus": "mira", "camera": "push_in", "time": 1.2 },
+    { "line": "fen_01",  "focus": "fen",  "camera": "hold" },
+    { "line": "ren_01",  "focus": "ren",  "camera": "pan_left", "time": 0.8 }
+  ]
+}
+```
+
+**Camera verbs:** `hold`, `push_in`, `pull_out`, `pan_left`, `pan_right`, `drift`, `shake`, `fade`, `rack_focus`
+**Character verbs:** `enter`, `exit`, `turn`, `sit`, `emote`, `step_in`
+
+### When Stage mode is used
+
+| Scene | Mode |
+|---|---|
+| Walking dialogue and banter | in-world bubble |
+| Ordinary NPC talk | portrait box, grid view |
+| Camp conversations | **Stage** |
+| Arc opening and closing scenes | **Stage** |
+| Boss introductions | **Stage** |
+| Nature's dreams | **Stage**, with the dream palette |
+
+### Transition
+
+Entering and leaving Stage mode is a camera move, not a cut. The grid camera lifts and pushes toward the conversation, the layers slide in, the HUD fades. About 700 ms each way. Leaving reverses it.
+
+### Constraints
+
+- Stage scenes contain no gameplay — dialogue and acting only.
+- Integer pixel scaling only. No rotation, no free zoom.
+- A Stage scene must be completable with `Enter` alone.
+- Every Stage scene is skippable with `Esc`; skips are recorded.
+
+---
+
+## 10. Dialogue
+
+Data-driven, with portraits, typewriter text, and choices.
+
+- Speakers reference character IDs; portraits are pulled from the character's asset folder.
+- Text supports inline tokens: `{player}`, `{party}`, `{flag:x}`, `{if flag:x}`.
+- Typewriter speed is configurable; `Enter` completes the line, a second press advances.
+- Choices can set flags, grant items, or jump to labels.
+- **Banter** is a lightweight variant: a one-line bubble that fires while walking, queued and rate-limited so it never spams.
+
+---
+
+## 11. Flags and quests
+
+A single global store, per save slot.
+
+- `flags` — booleans and integers keyed by string (`exiled`, `bram_trust`, `arc`).
+- `items` — inventory counts, keyed by item id.
+- `party` — current roster and per-companion trust values.
+- Quests read flags for state; the journal displays active and completed entries.
+
+The engine exposes `set_flag`, `get_flag`, `inc_flag`, and condition evaluation on any dialogue node, quest step, map object, or world transition.
+
+---
+
+## 12. Save
+
+- Three slots plus one autosave.
+- Autosave fires on map transition and at arc boundaries.
+- Save data: world id, map id, player tile + facing, flags, inventory, party, quest state, playtime, plus `dream` and `tether`.
+- Saves are per-world. The hub records which worlds have a save and how far along they are.
+- Format: JSON, versioned, with a migration hook for later changes.
+
+---
+
+## 13. UI
+
+**In-game HUD** (minimal by design):
+
+- HP bar and mana bar, bottom-left, auto-hides out of combat
+- Dream and Tether as a paired arc above the HP bar — Tether stays visually quiet until it drops below 60
+- Party status: small portrait row showing HP and downed state
+- Active spell indicator
+- Interaction prompt when facing an interactable
+
+**Menus** (menu key, currently `Esc` or `Tab`):
+
+- Journal — active quests, completed quests, story recap
+- Party — character sheets, trust levels, spell list
+- Items — inventory and key items
+- Map — current map with visited tiles revealed
+- Save / Load / Options
+
+**Options:** text speed, screen scale, fullscreen, damage numbers, screen shake, volume.
+
+---
+
+## 14. Post-launch systems (explicitly not in the plan)
+
+- Day/night cycle with lighting
+- Weather
+- NPC daily schedules
+- Festivals and recurring events
+- Repeatable jobs
+- Multiplayer
+
+These are the first things to add *after* all nine arcs exist, not before.
