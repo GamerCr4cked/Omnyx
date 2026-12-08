@@ -4,6 +4,8 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
+**Implementation status (M1):** manifest loading, maps, palettes, layers, collision, `spawn` and `door` objects are live. Dialogue, quests, NPCs, triggers, overlays, dream maps and Stage sets are specified but not implemented yet; they arrive with M4. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+
 ---
 
 ## 1. A world is a folder
@@ -47,11 +49,12 @@ Drop the folder into `worlds/` and the hub lists it. No registration step, no bu
   "characters": ["ren", "fen", "mira", "ysolde", "bram"],
   "playable": "ren",
   "party_start": [],
-  "asset_pack": "default"
+  "asset_pack": "default",
+  "player_sprite": "ren.png"
 }
 ```
 
-`asset_pack` lets a world reuse the engine's built-in placeholder art (`default`) instead of shipping its own.
+`asset_pack` lets a world reuse the engine's built-in placeholder art (`default`) instead of shipping its own. `player_sprite` is resolved inside the world first, then the default pack; it must be a 3-column × 4-row sheet of 32×32 frames in the order down, left, right, up.
 
 `runtime` selects which engine plays the world. **`grid2d` is the only runtime implemented in v1.** The hub is runtime-agnostic — it lists and launches worlds without knowing how they play — so a 3D runtime, a card game runtime, or a visual-novel runtime can be added later without changing the library, the save manager, or the world format.
 
@@ -106,6 +109,10 @@ Drop the folder into `worlds/` and the hub lists it. No registration step, no bu
 ```
 
 **Layer encoding:** row-major arrays of integers, `-1` meaning empty. Simple and debuggable. If map files ever get large, add an optional RLE variant — the loader should accept both from day one by key name (`layers` vs `layers_rle`).
+
+**Palette:** each map declares its own `palette` list of atlas tile names, and every layer value indexes that list. `decor` may be omitted and defaults to `-1` everywhere. `collision` is strictly `0` or `1`.
+
+**Doors:** a door with `to_map` moves to that map and pushes the current map, door tile and reverse facing onto a return stack. A door without `to_map` pops the return stack — that is how the cottage exit gets back to the village door without duplicating coordinates.
 
 **Object types the runtime must support:**
 
@@ -360,16 +367,29 @@ All placeholder art is **generated**, not drawn by hand, by `tools/make_art.py`.
 
 - A single palette module defines every colour. Nothing outside the palette.
 - Tiles are 32×32, drawn procedurally with dithering and 2–3 colours per material.
-- The character generator produces 4 directions × 4 frames from a parameterised body plan (human, wolf, cat, elf, superhuman), so all five main characters are visually consistent.
-- Output is a single atlas per world plus a JSON frame map.
+- The default atlas is an 8-column grid of 32×32 cells. `atlas.json` records `tile`, `columns`, `rows` and a name → index map:
+
+```json
+{
+  "tile": 32,
+  "columns": 8,
+  "rows": 4,
+  "tiles": { "grass": 0, "grass_tall": 1, "path": 3 }
+}
+```
+
+- `ren.png` is a 3×4 sheet (three walk frames × four facings) of 32×32 frames, described by `ren.json`. Frame 1 is the passing pose; 0 and 2 are the contact poses.
 - Everything is deterministic; regenerate at any time and get byte-identical results.
+- `tools/make_test_world.py` builds `worlds/_template` from the same atlas, so the art and the map cannot drift apart.
 
 **Why generated:** the world can be fully playable before a single art asset is bought, and real art can replace the atlas without touching code.
+
+**Replacing art:** an atlas is addressed by name, not index. A world can ship its own `assets/atlas.png` + `atlas.json` with the same tile names and the engine will use it. Hand-drawn art only has to honour the 32 px grid and the frame layout.
 
 **Style targets:**
 - Exterior: desaturated, cool, heavy shadow, 2–3 tones per material
 - Interior: warm amber light, higher contrast, visible floor detail
-- Characters: 1.5 tiles tall (48 px), feet anchored to the bottom of the tile
+- Characters: target 1.5 tiles tall (48 px) with feet anchored to the bottom of the tile; the current placeholder Ren is 32×32 while animation and collision are proven, then grows within the same frame box
 
 ---
 

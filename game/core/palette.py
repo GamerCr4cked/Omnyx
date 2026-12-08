@@ -28,6 +28,15 @@ PALETTE: dict[str, int] = {
     "flame": 0xF2923A,
     "gold": 0xF2C14E,
     "honey": 0xFFD98A,
+    # --- wood and earth -------------------------------------------------------
+    "bark": 0x6B4A2F,
+    "soil": 0x8A6544,
+    "sand": 0xC2A875,
+    "wood": 0x9C7A4E,
+    "plank": 0xB99A66,
+    # --- skin -----------------------------------------------------------------
+    "skin": 0xD9A578,
+    "skin_shade": 0xB27D52,
     # --- outside --------------------------------------------------------------
     "moss": 0x2F4034,
     "fern": 0x4E6B3E,
@@ -47,6 +56,8 @@ PALETTE: dict[str, int] = {
 FAMILIES: dict[str, tuple[str, ...]] = {
     "dark": ("ink", "void", "night", "slate", "stone", "mist", "silver", "bone", "white"),
     "warm": ("ember", "flame", "gold", "honey"),
+    "earth": ("bark", "soil", "sand", "wood", "plank"),
+    "skin": ("skin", "skin_shade"),
     "green": ("moss", "fern", "leaf"),
     "water": ("sea", "ice"),
     "signal": ("ok", "warn", "bad"),

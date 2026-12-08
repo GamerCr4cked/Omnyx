@@ -11,12 +11,14 @@ import pygame
 
 
 class Input:
-    __slots__ = ("_held", "_pressed", "_released")
+    __slots__ = ("_held", "_pressed", "_released", "_order", "_seq")
 
     def __init__(self) -> None:
         self._held: set[int] = set()
         self._pressed: set[int] = set()
         self._released: set[int] = set()
+        self._order: dict[int, int] = {}
+        self._seq = 0
 
     # -- lifecycle -------------------------------------------------------------
     def handle(self, event: pygame.event.Event) -> None:
@@ -24,6 +26,8 @@ class Input:
             if event.key not in self._held:
                 self._pressed.add(event.key)
             self._held.add(event.key)
+            self._seq += 1
+            self._order[event.key] = self._seq
         elif event.type == pygame.KEYUP:
             self._held.discard(event.key)
             self._released.add(event.key)
@@ -38,6 +42,7 @@ class Input:
         self._held.clear()
         self._pressed.clear()
         self._released.clear()
+        self._order.clear()
 
     # -- queries ---------------------------------------------------------------
     def down(self, *keys: int) -> bool:
@@ -54,14 +59,36 @@ class Input:
 
     # -- helpers for the common axes ------------------------------------------
     def axis(self) -> tuple[int, int]:
-        """(-1..1, -1..1) from arrows and WASD. Later input has no priority yet."""
-        dx = dy = 0
-        if self.down(pygame.K_LEFT, pygame.K_a):
-            dx -= 1
-        if self.down(pygame.K_RIGHT, pygame.K_d):
-            dx += 1
-        if self.down(pygame.K_UP, pygame.K_w):
-            dy -= 1
-        if self.down(pygame.K_DOWN, pygame.K_s):
-            dy += 1
-        return dx, dy
+        """(-1..1, -1..1) from arrows and WASD.
+
+        When keys on both axes are held, the axis pressed most recently wins.
+        That gives clean 4-way movement without diagonal sliding.
+        """
+        left = self.down(pygame.K_LEFT, pygame.K_a)
+        right = self.down(pygame.K_RIGHT, pygame.K_d)
+        up = self.down(pygame.K_UP, pygame.K_w)
+        down = self.down(pygame.K_DOWN, pygame.K_s)
+
+        dx = int(right) - int(left)
+        dy = int(down) - int(up)
+        if dx == 0 or dy == 0:
+            return dx, dy
+
+        x_keys = []
+        if left:
+            x_keys.append(pygame.K_LEFT)
+            x_keys.append(pygame.K_a)
+        if right:
+            x_keys.append(pygame.K_RIGHT)
+            x_keys.append(pygame.K_d)
+        y_keys = []
+        if up:
+            y_keys.append(pygame.K_UP)
+            y_keys.append(pygame.K_w)
+        if down:
+            y_keys.append(pygame.K_DOWN)
+            y_keys.append(pygame.K_s)
+
+        newest_x = max(self._order.get(k, 0) for k in x_keys)
+        newest_y = max(self._order.get(k, 0) for k in y_keys)
+        return (dx, 0) if newest_x >= newest_y else (0, dy)

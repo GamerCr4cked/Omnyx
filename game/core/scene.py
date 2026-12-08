@@ -36,3 +36,7 @@ class Scene:
 
     def draw(self, canvas: pygame.Surface) -> None:
         """Draw into the 640x360 canvas. Never touch the window."""
+
+    def debug_lines(self) -> tuple[str, ...]:
+        """Extra lines for the F3 overlay. Scene-specific, optional."""
+        return ()

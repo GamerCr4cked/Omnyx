@@ -27,7 +27,7 @@ Milestones, in order. Each one ends with something that runs.
 
 **Built:** `game/core/{app,loop,input,scene,font,palette,log,rng}.py` and `game/boot_scene.py`. Loop is capped by `Clock.tick(60)` and fed through the fixed-step accumulator. `--selftest N` runs headless, `--screenshot PATH` saves the final canvas, `--debug` starts with F3 on.
 
-**Known cut:** the bitmap font falls back to uppercase for lowercase glyphs. Real lowercase arrives with dialogue in M1.
+**Known cut:** the bitmap font falls back to uppercase for lowercase glyphs. Resolved in M1: the font now carries both cases.
 
 ---
 
@@ -35,16 +35,22 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** you can walk around a map.
 
-- [ ] Grid math (`tile → world`, `world → tile`)
-- [ ] Map loader and JSON schema
-- [ ] Pre-rendered layer rendering
-- [ ] Camera with follow and clamp
-- [ ] Player actor: 4-way movement, facing, bump, step animation
-- [ ] Collision from the collision layer
-- [ ] Doors with fade transition and return stack
-- [ ] One test map with a house interior
+- [x] Grid math (`tile → world`, `world → tile`)
+- [x] Map loader and JSON schema
+- [x] Pre-rendered layer rendering
+- [x] Camera with follow and clamp
+- [x] Player actor: 4-way movement, facing, bump, step animation
+- [x] Collision from the collision layer
+- [x] Doors with fade transition and return stack
+- [x] One test map with a house interior
 
 **Done when:** you can walk out of a house, across a village, and back in.
+
+**Built:** `game/runtime/{grid,map_loader,map_render,transitions,world_scene}.py`, `game/runtime/actors/player.py`, `game/sdk/{manifest,schema,loader}.py`, `game/core/{paths,assets,camera}.py`. `tools/make_art.py` generates the placeholder atlas and Ren's 3×4 sheet deterministically; `tools/make_test_world.py` generates `worlds/_template` (a 36×24 village and an 18×11 cottage). Doors choose their target explicitly, or pop the return stack when `to_map` is absent. Movement: 130 ms per step, 220 ms before held-direction repeat, 90 ms bump; the tile updates at the start of the step. `--map`, `--at`, `--selftest` and `--screenshot` support checking any map without playing to it.
+
+**Known cuts:** placeholder art only; one player actor; no NPCs, triggers or dialogue yet; the camera snaps on map entry and follows immediately thereafter.
+
+**Tests:** 20 unit tests cover grid math, camera clamping, manifest/map validation, door targets, runtime isolation, movement/bump/repeat, and a scripted walk from the village into the cottage and back.
 
 ---
 
@@ -239,11 +245,29 @@ This is the largest single milestone and is explicitly allowed to be cut.
 
 ---
 
+## Deferred — remote world library
+
+**Not part of v0.1, and not part of Exile's build.** Exile ships complete first; only then does the library become remote.
+
+The rule until that day: **every build is fully offline.** No network calls, no update checks, no telemetry, no remote catalogue. `worlds/` is read from disk and nothing else.
+
+When the library is added:
+
+- a static, read-only catalogue fetched over HTTPS
+- data-only world zips, hash-verified (SHA-256) before install
+- installed to `%APPDATA%/Omnyx/worlds`, never into the program folder
+- no downloaded executables, no client auto-update, no accounts
+- the library is opt-in; offline play keeps working unchanged
+
+This keeps the first release a single-player `.exe` that cannot be broken by a server going down.
+
+---
+
 ## Current position
 
 ```
 M0  Scaffold            [x] done 2026-12-08
-M1  Runtime core        [ ]
+M1  Runtime core        [x] done 2026-12-08
 M2  Party               [ ]
 M3  Combat              [ ]
 M4  SDK                 [ ]

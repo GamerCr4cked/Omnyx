@@ -1,0 +1,33 @@
+{
+  "tile": 32,
+  "columns": 8,
+  "rows": 4,
+  "tiles": {
+    "grass": 0,
+    "grass_tall": 1,
+    "dirt": 2,
+    "path": 3,
+    "sand": 4,
+    "stone_floor": 5,
+    "wood_floor": 6,
+    "water": 7,
+    "tree": 8,
+    "bush": 9,
+    "rock": 10,
+    "flower": 11,
+    "fence_h": 12,
+    "wall_ext": 13,
+    "roof": 14,
+    "wall_int": 15,
+    "wall_side": 16,
+    "wall_bottom": 17,
+    "window": 18,
+    "door": 19,
+    "bed": 20,
+    "table": 21,
+    "rug": 22,
+    "shelf": 23,
+    "well": 24,
+    "sign": 25
+  }
+}

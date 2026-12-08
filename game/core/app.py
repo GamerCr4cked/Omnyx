@@ -160,7 +160,7 @@ class App:
 
     # -- debug -----------------------------------------------------------------
     def _draw_debug(self) -> None:
-        lines = (
+        lines = [
             f"FPS {self._fps:4.0f}",
             f"FRAME {self._frame_ms:5.2f} MS",
             f"CANVAS {CANVAS_W}X{CANVAS_H}",
@@ -168,7 +168,9 @@ class App:
             f"SCALE X{self.render_scale}",
             f"STEPS {self.stepper.steps_last_frame}",
             f"SCENE {type(self.scene).__name__.upper() if self.scene else 'NONE'}",
-        )
+        ]
+        if self.scene is not None:
+            lines.extend(self.scene.debug_lines())
         pad = 4
         width = max(self.font.measure(line)[0] for line in lines) + pad * 2
         height = len(lines) * self.font.line_height + pad * 2

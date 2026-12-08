@@ -1,19 +1,50 @@
 """Omnyx - a platform for playing worlds.
 
-Entry point. Boots the application shell.
+Entry point. Boots the application shell and opens a world.
 
-    python main.py                play
-    python main.py --selftest 120 boot, render 120 frames, exit 0
+    python main.py                          play the default world
+    python main.py --world exile            play another folder in worlds/
+    python main.py --map cottage --at 9,8   jump to a map for development
+    python main.py --selftest 120           headless, exits on its own
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import sys
+from pathlib import Path
+
+
+def _parse_at(text: str) -> tuple[int, int]:
+    try:
+        x_text, y_text = text.split(",", 1)
+        return int(x_text), int(y_text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("use X,Y (for example 9,8)") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="omnyx", description="Omnyx platform")
+    parser.add_argument(
+        "--world",
+        default="_template",
+        metavar="FOLDER",
+        help="world folder in worlds/ (default: _template)",
+    )
+    parser.add_argument(
+        "--map",
+        default="",
+        metavar="MAP",
+        help="start on this map instead of the world's start map",
+    )
+    parser.add_argument(
+        "--at",
+        default=None,
+        type=_parse_at,
+        metavar="X,Y",
+        help="start tile, used with --map",
+    )
     parser.add_argument(
         "--selftest",
         type=int,
@@ -39,12 +70,36 @@ def main(argv: list[str] | None = None) -> int:
         os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
         os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-    from game.boot_scene import BootScene
     from game.core.app import App
+    from game.core.paths import WORLDS_DIR
+    from game.runtime.world_scene import WorldScene
+    from game.sdk.loader import World
+    from game.sdk.schema import WorldError
+
+    world_argument = Path(args.world)
+    world_path = world_argument if world_argument.exists() else WORLDS_DIR / args.world
+
+    try:
+        world = World.open(world_path)
+    except WorldError as exc:
+        print(f"OMNYX: {exc}", file=sys.stderr)
+        return 2
+
+    start_x = start_y = None
+    if args.at is not None:
+        start_x, start_y = args.at
 
     app = App(selftest_frames=args.selftest, screenshot_path=args.screenshot)
     app.debug = bool(args.debug)
-    app.set_scene(BootScene(app))
+    app.set_scene(
+        WorldScene(
+            app,
+            world,
+            start_map=args.map or None,
+            start_x=start_x,
+            start_y=start_y,
+        )
+    )
     app.run()
     return 0
 

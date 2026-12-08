@@ -1,10 +1,10 @@
 """A 5x7 bitmap font, drawn from code. No TTF at runtime, no anti-aliasing.
 
-Each glyph is seven rows of five bits (`1` = ink). Lowercase currently falls
-back to uppercase; real lowercase glyphs land with the dialogue system in M1.
+Each glyph is seven rows of five bits (`1` = ink). Lowercase sits on rows 2-6 so
+it has a smaller x-height; ascenders reach row 0 and descenders use row 6.
 
     font = Font(rgb("bone"), scale=1)
-    font.draw(canvas, "HELLO", 10, 10)
+    font.draw(canvas, "Hello", 10, 10)
     font.draw_centred(canvas, "OMNYX", 320, 40)
 """
 
@@ -59,6 +59,33 @@ GLYPHS: dict[str, str] = {
     "X": "10001 10001 01010 00100 01010 10001 10001",
     "Y": "10001 10001 01010 00100 00100 00100 00100",
     "Z": "11111 00001 00010 00100 01000 10000 11111",
+    # --- lowercase ------------------------------------------------------------
+    "a": "00000 00000 01110 00001 01111 10001 01111",
+    "b": "10000 10000 11110 10001 10001 10001 11110",
+    "c": "00000 00000 01110 10000 10000 10001 01110",
+    "d": "00001 00001 01111 10001 10001 10001 01111",
+    "e": "00000 00000 01110 10001 11111 10000 01110",
+    "f": "00110 01000 11100 01000 01000 01000 01000",
+    "g": "00000 00000 01111 10001 01111 00001 01110",
+    "h": "10000 10000 11110 10001 10001 10001 10001",
+    "i": "00100 00000 01100 00100 00100 00100 01110",
+    "j": "00010 00000 00110 00010 00010 10010 01100",
+    "k": "10000 10000 10010 10100 11000 10100 10010",
+    "l": "01100 00100 00100 00100 00100 00100 01110",
+    "m": "00000 00000 11010 10101 10101 10101 10101",
+    "n": "00000 00000 11110 10001 10001 10001 10001",
+    "o": "00000 00000 01110 10001 10001 10001 01110",
+    "p": "00000 00000 11110 10001 11110 10000 10000",
+    "q": "00000 00000 01111 10001 01111 00001 00001",
+    "r": "00000 00000 10110 11000 10000 10000 10000",
+    "s": "00000 00000 01111 10000 01110 00001 11110",
+    "t": "01000 01000 11100 01000 01000 01001 00110",
+    "u": "00000 00000 10001 10001 10001 10011 01101",
+    "v": "00000 00000 10001 10001 10001 01010 00100",
+    "w": "00000 00000 10001 10001 10101 10101 01010",
+    "x": "00000 00000 10001 01010 00100 01010 10001",
+    "y": "00000 00000 10001 10001 01111 00001 01110",
+    "z": "00000 00000 11111 00010 00100 01000 11111",
     # --- punctuation ----------------------------------------------------------
     "!": "00100 00100 00100 00100 00100 00000 00100",
     '"': "01010 01010 00000 00000 00000 00000 00000",
@@ -154,3 +181,10 @@ class Font:
     def draw_right(self, surface: pygame.Surface, text: str, right: int, y: int) -> None:
         width, _ = self.measure(text)
         self.draw(surface, text, right - width, y)
+
+    def render(self, text: str) -> pygame.Surface:
+        """A transparent surface containing one line, for fading or effects."""
+        width, height = self.measure(text)
+        surface = pygame.Surface((max(1, width), max(1, height)), pygame.SRCALPHA)
+        self.draw(surface, text, 0, 0)
+        return surface

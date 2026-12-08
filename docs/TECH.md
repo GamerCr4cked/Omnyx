@@ -22,7 +22,7 @@ pygame-ce>=2.5
 pillow>=10.0
 ```
 
-No other runtime dependencies. Keep it that way.
+No other runtime dependencies. Keep it that way. No networking library is imported anywhere in v0.1 — the game is fully offline until the deferred world library lands (`ROADMAP.md`, Deferred).
 
 ---
 
@@ -72,9 +72,10 @@ Omnyx/
       app.py               application shell, scene stack
       loop.py              fixed-step loop
       input.py             key state, buffered presses
-      camera.py
+      paths.py             project/data directories
+      camera.py            follow, clamp, centre small maps
       scene.py             base scene class
-      assets.py            textures, fonts, audio cache
+      assets.py            atlas and sprite-sheet loading
       audio.py
       palette.py
       rng.py
@@ -138,10 +139,13 @@ Omnyx/
     map_editor.py          (phase 8)
 
   tests/
-    test_grid.py
-    test_save.py
-    test_conditions.py
+    support.py              headless pygame fixture
+    test_grid.py            grid math + camera
+    test_maps.py            manifest, layers, doors, bad input
+    test_movement.py        stepping, bump, repeat, door round-trip
     test_runtime_isolation.py
+    test_save.py            (M5)
+    test_conditions.py      (M4)
 ```
 
 ---
@@ -235,15 +239,26 @@ Ship as `Omnyx/` with `Omnyx.exe` inside, plus a `.zip`. An optional onefile bui
 
 **Bundle:** `worlds/`, `assets/`, and the runtime all go into the dist folder. Adding a world post-release is a folder drop, no rebuild.
 
+**Offline by default.** The game makes no network calls. There is no updater, no telemetry, and no remote library in v0.1. This is a deliberate constraint, not a temporary omission: Exile is finished before any of that is considered.
+
+**Later: the remote world library.** After Exile is complete, the hub may gain an opt-in catalogue:
+
+- static read-only catalogue over HTTPS
+- data-only world zips, SHA-256 verified before extraction
+- installs to `%APPDATA%/Omnyx/worlds`, never to the program folder
+- no downloaded executables and no client auto-update
+- the folder-drop path keeps working, so offline play is never reduced
+
 **Icon:** generated from the Ren sprite, 256×256 `.ico`.
 
 ---
 
 ## 9. Testing
 
-- **Unit:** grid math, condition evaluation, save round-trip, validator rules.
-- **Isolation:** a test that fails if `game/runtime/**` contains a world id string.
-- **Smoke:** boot the `_template` world, walk 20 tiles, enter a door, save, reload, verify state.
+- **Unit:** grid math, camera clamping, manifest/map validation, condition evaluation, save round-trip, validator rules.
+- **Isolation:** a test that fails if `game/runtime/**` contains a world id, character name, or other world-specific string.
+- **Door round-trip:** a scripted walk from the village into the cottage and back, asserting the return stack and landing tiles.
+- **Smoke:** boot the `_template` world, walk 20 tiles, enter a door, save, reload, verify state (save part arrives in M5).
 - **World validation:** `tools/validate.py` runs on every world and is part of the build.
 - No automated UI testing. Manual playtest checklist per milestone instead.
 

@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** Documentation. Planning is complete; no code written yet.
+**Phase:** M1 complete — runtime core. A window opens on a walkable test world; Exile content has not started.
 
 | | |
 |---|---|
@@ -22,6 +22,16 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 | First world | **Exile** — 9 arcs, 12–20 hours |
 | Resolution | 640×360 internal, ×2 → 1280×720 window |
 | Tile size | 32 px, grid-locked keyboard movement |
+| Network | none — fully offline until Exile is complete |
+
+What works today:
+
+- grid movement with arrows or WASD, collision, bump and step animation
+- camera follow with clamping and centring on small maps
+- map loading and validation, pre-rendered ground/decor layers
+- doors with fade transitions and a return stack
+- a generated placeholder atlas and a test village + cottage (`worlds/_template`)
+- 20 unit tests, including a scripted door round-trip
 
 ---
 
@@ -47,19 +57,23 @@ This is what separates a platform from a game with a menu bolted on. If the engi
 
 ---
 
-## Quick start (once code exists)
+## Quick start
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+python tools\make_art.py
+python tools\make_test_world.py
 python main.py
 ```
 
-Build a release:
+Walk out of the cottage and around the village. Arrows or WASD; no mouse.
+
+Run the tests:
 
 ```powershell
-.\build.ps1
+python -m unittest discover -s tests
 ```
 
 Headless check (no window, exits on its own):
@@ -68,7 +82,18 @@ Headless check (no window, exits on its own):
 python main.py --selftest 120 --screenshot _frame.png
 ```
 
-Other flags: `--debug` starts with the F3 overlay visible.
+Development flags:
+
+| Flag | Effect |
+|---|---|
+| `--world FOLDER` | play a world other than `worlds/_template` |
+| `--map MAP` | start on a specific map |
+| `--at X,Y` | start on a specific tile (with `--map`) |
+| `--debug` | start with the F3 overlay visible |
+| `--selftest FRAMES` | run headless for N frames and exit |
+| `--screenshot PATH` | write the final frame (with `--selftest`) |
+
+Build a release: `.\build.ps1` (arrives with M7).
 
 ---
 

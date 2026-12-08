@@ -1,0 +1,20 @@
+{
+  "id": "template",
+  "title": "Test Ground",
+  "version": "0.1.0",
+  "runtime": "grid2d",
+  "author": "Omnyx",
+  "engine": ">=0.1.0",
+  "blurb": "A small offline test world: one village, one cottage.",
+  "cover": "",
+  "start_map": "cottage",
+  "start_x": 9,
+  "start_y": 8,
+  "start_facing": "down",
+  "entry_story": "",
+  "characters": [],
+  "playable": "ren",
+  "party_start": [],
+  "asset_pack": "default",
+  "player_sprite": "ren.png"
+}
