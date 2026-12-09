@@ -358,6 +358,8 @@
       "id": "anchor_rock",
       "x": 8,
       "y": 4,
+      "real_object": "rock_cottage",
+      "actions": ["open"],
       "action": "open",
       "cost": 1,
       "permanent": true
