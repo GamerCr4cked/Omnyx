@@ -176,6 +176,10 @@ class World:
         from .banter import load_banter
         return load_banter(self.path)
 
+    def load_items(self):
+        from .items import load_items
+        return load_items(self.path)
+
     # -- art ------------------------------------------------------------------
     def resolve_asset(self, name: str) -> Path:
         """Find an image in the world first, then the shared/default packs."""
