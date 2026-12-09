@@ -166,7 +166,7 @@ A map with `"type": "dream"` is the dream vision of another map, not a new place
 - `of_map` must be a map the player has visited (checked at runtime, not validation)
 - dream maps never contain `door` objects — you leave a dream by waking, not by walking
 
-Use load_quests(world_path) to read all quest definitions in stable filename order; malformed files and mismatched ids are rejected. QuestJournal then tracks availability, active steps, choices, completion flags, and XP in a save-friendly state mapping.\n\nWorlds may add custom `data` to any object; the runtime passes it through untouched.
+Worlds may add custom `data` to any object; the runtime passes it through untouched.
 
 ---
 
@@ -273,7 +273,7 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 }
 ```
 
-Side stories **must not** be required by any main-story condition. This is enforced by the SDK validator.
+Side stories **must not** be required by any main-story condition. This is enforced by the SDK validator.\n\nUse `load_quests(world_path)` to read all quest definitions in stable filename order; malformed files and mismatched ids are rejected. `QuestJournal` then tracks availability, active steps, choices, completion flags, and XP in a save-friendly state mapping.
 
 ---
 
