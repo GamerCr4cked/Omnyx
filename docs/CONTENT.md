@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` evaluates shared flag, item, mood and quest-state conditions. `game/sdk/dialogue.py` runs data-driven dialogue branches, conditional lines and choices, label jumps, flag writes, and text tokens without depending on pygame. `game/sdk/quests.py` tracks quest unlocks, active steps, step conditions, player choices, completion flags, and XP rewards. The in-game dialogue/quest presentation, portrait rendering, NPCs, triggers, overlays and Stage sets remain unfinished. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` evaluates shared flag, item, mood and quest-state conditions. `game/sdk/dialogue.py` runs data-driven dialogue branches, conditional lines and choices, label jumps, flag writes, and text tokens without depending on pygame. `game/sdk/quests.py` tracks quest unlocks, active steps, step conditions, player choices, completion flags, and XP rewards. The SDK loaders read and validate dialogue/<id>.json and every quests/*.json file. The in-game dialogue/quest presentation, portrait rendering, NPCs, triggers, overlays and Stage sets remain unfinished. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
 
 ---
 
@@ -166,7 +166,7 @@ A map with `"type": "dream"` is the dream vision of another map, not a new place
 - `of_map` must be a map the player has visited (checked at runtime, not validation)
 - dream maps never contain `door` objects — you leave a dream by waking, not by walking
 
-Worlds may add custom `data` to any object; the runtime passes it through untouched.
+Use load_quests(world_path) to read all quest definitions in stable filename order; malformed files and mismatched ids are rejected. QuestJournal then tracks availability, active steps, choices, completion flags, and XP in a save-friendly state mapping.\n\nWorlds may add custom `data` to any object; the runtime passes it through untouched.
 
 ---
 
@@ -244,7 +244,7 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 | `shake` / `flash` | camera effects |
 | `wait` | pause in ms |
 
-**Tokens:** `{player}`, `{party}`, `{flag:name}`, `{item:name}`, `{if flag:name}…{else}…{end}`. The current SDK dialogue session expands these tokens and evaluates line/choice conditions. It applies each line's `set` flags on entry and a selected choice's `set` flags before following its `goto`. The presentation layer still needs to render portraits, text, and choice selection.
+**Tokens:** `{player}`, `{party}`, `{flag:name}`, `{item:name}`, `{if flag:name}…{else}…{end}`. The current SDK dialogue session expands these tokens and evaluates line/choice conditions. It applies each line's `set` flags on entry and a selected choice's `set` flags before following its `goto`. Use load_dialogue(world_path, dialogue_id) to read a validated package file. The presentation layer still needs to render portraits, text, and choice selection.
 
 **Banter** uses the same structure with a single line and a `banter: true` flag, so the runtime routes it into the walking bubble system instead of the dialogue box.
 
