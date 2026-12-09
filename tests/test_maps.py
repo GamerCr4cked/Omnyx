@@ -19,7 +19,7 @@ class MapLoadingTests(unittest.TestCase):
         self.assertEqual((manifest.start_x, manifest.start_y), (9, 8))
 
     def test_map_list(self) -> None:
-        self.assertEqual(self.world.map_ids(), ["cottage", "village"])
+        self.assertEqual(self.world.map_ids(), ["cottage", "cottage_dream", "village"])
 
     def test_layers_are_complete(self) -> None:
         for map_id in self.world.map_ids():
