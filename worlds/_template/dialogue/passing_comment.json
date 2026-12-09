@@ -1,0 +1,20 @@
+{
+  "id": "passing_comment",
+  "banter": true,
+  "cooldown": 90,
+  "participants": [
+    "fen"
+  ],
+  "lines": [
+    {
+      "speaker": "fen",
+      "portrait": "fen.png",
+      "text": "The old road has a story of its own.",
+      "if": {
+        "flags": {
+          "guide_met": true
+        }
+      }
+    }
+  ]
+}
