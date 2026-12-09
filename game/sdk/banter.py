@@ -93,20 +93,47 @@ class BanterPool:
 
 
 def load_banter(world_path: Path) -> list[dict[str, Any]]:
-    folder = world_path / "banter"
-    if not folder.is_dir():
-        return []
+    """Load standalone banter files and one-line dialogue entries marked banter."""
     entries: list[dict[str, Any]] = []
-    for path in sorted(folder.glob("*.json")):
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            raise WorldError(f"banter/{path.name}: invalid JSON: {exc}") from exc
-        if not isinstance(raw, dict):
-            raise WorldError(f"banter/{path.name}: top level must be an object")
-        entry_id = path.stem
-        if raw.get("id") != entry_id:
-            raise WorldError(f"banter/{path.name}: id must match filename '{entry_id}'")
-        entries.append(raw)
+    folder = world_path / "banter"
+    if folder.is_dir():
+        for path in sorted(folder.glob("*.json")):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise WorldError(f"banter/{path.name}: invalid JSON: {exc}") from exc
+            if not isinstance(raw, dict):
+                raise WorldError(f"banter/{path.name}: top level must be an object")
+            entry_id = path.stem
+            if raw.get("id") != entry_id:
+                raise WorldError(f"banter/{path.name}: id must match filename '{entry_id}'")
+            entries.append(raw)
+
+    dialogue_dir = world_path / "dialogue"
+    if dialogue_dir.is_dir():
+        for path in sorted(dialogue_dir.glob("*.json")):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise WorldError(f"dialogue/{path.name}: invalid JSON: {exc}") from exc
+            if not isinstance(raw, dict) or not raw.get("banter", False):
+                continue
+            lines = raw.get("lines")
+            if not isinstance(lines, list) or len(lines) != 1 or not isinstance(lines[0], dict):
+                raise WorldError(f"dialogue/{path.name}: banter requires exactly one dialogue line")
+            line = lines[0]
+            entry = {
+                "id": raw.get("id", path.stem),
+                "text": line.get("text", ""),
+                "speaker": line.get("speaker", "narrator"),
+                "portrait": line.get("portrait", ""),
+                "if": line.get("if", raw.get("if")),
+                "cooldown": raw.get("cooldown", 0),
+                "weight": raw.get("weight", 1),
+                "participants": raw.get("participants", []),
+            }
+            if line.get("choices"):
+                raise WorldError(f"dialogue/{path.name}: banter cannot contain choices")
+            entries.append(entry)
     BanterPool(entries)
     return entries
