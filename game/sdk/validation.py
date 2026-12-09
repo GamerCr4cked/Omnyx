@@ -10,6 +10,7 @@ from .banter import BanterPool, load_banter
 from .characters import load_characters
 from .dialogue import load_dialogue
 from .enemies import load_enemies
+from .items import load_items
 from .loader import World
 from .manifest import load_manifest
 from .overlays import apply_overlays, validate_overlay_file
@@ -29,6 +30,7 @@ class ValidationReport:
     quest_count: int = 0
     banter_count: int = 0
     overlay_count: int = 0
+    item_count: int = 0
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -93,6 +95,13 @@ def validate_world(world_path: Path, *, check_assets: bool = False) -> Validatio
         report.errors.append(str(exc))
 
     try:
+        items = load_items(world.path)
+        report.item_count = len(items)
+    except (WorldError, OSError, ValueError) as exc:
+        items = {}
+        report.errors.append(str(exc))
+
+    try:
         banter = load_banter(world.path)
         BanterPool(banter)
         report.banter_count = len(banter)
@@ -130,6 +139,9 @@ def validate_world(world_path: Path, *, check_assets: bool = False) -> Validatio
                         report.errors.append(
                             f"maps/{map_id}.json object '{obj.id}' references unknown dialogue '{dialogue_id}'"
                         )
+                item_id = obj.get("item") if obj.type == "item" else None
+                if item_id and item_id not in items:
+                    report.errors.append(f"maps/{map_id}.json object '{obj.id}' references unknown item '{item_id}'")
                 enemy_id = obj.get("enemy") if obj.type == "enemy" else None
                 if enemy_id and enemy_id not in enemies:
                     report.errors.append(
