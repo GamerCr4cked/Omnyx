@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M3 in progress — combat and magic, slice 1. Ren can fight with a staff strike or Emberlight, four enemy archetypes patrol the test village, companions auto-attack and can be downed, and death returns you to the last safe point. Exile content has not started.
+**Phase:** M3 in progress — combat and magic. The combat slice is playable; follow-up work is hardening Dream/Tether foundations. Ren can fight with a staff strike or Emberlight, four enemy archetypes patrol the test village, companions auto-attack and can be downed, and death returns you to the last safe point. Exile content has not started.
 
 | | |
 |---|---|
@@ -38,9 +38,11 @@ What works today:
 - four enemy archetypes with chase, windup, leash and health bars, including a boss
 - companion auto-combat by stance, downed states, and revival
 - mana, spell `opens` tags (Emberlight burns brambles), hitstop, shake and damage numbers
+- Dream resource queue and safe anchor mutation foundation; Dream map entry/exit is still in progress
+- Tether thresholds, nearest-target free autocast, sequential involuntary steps, and queued story hooks for later dialogue/stage systems
 - death fade and respawn at the last safe point
 - a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
-- 57 unit tests, including combat, a scripted door round-trip, and the party/mood suite
+- 68 unit tests, including Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, and the party/mood suite
 
 ---
 
