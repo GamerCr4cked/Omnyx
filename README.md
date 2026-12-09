@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M3 combat slice merged; M4 SDK foundations underway. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations. The shared condition evaluator is now in place; dialogue, quests, saves and Exile content remain ahead.
+**Phase:** M4 World SDK complete; M5 Hub and saving is next. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
 
 | | |
 |---|---|
@@ -43,8 +43,11 @@ What works today:
 - death fade and respawn at the last safe point
 - a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
 - SDK dialogue flow supports conditional lines and choices, branching labels, flag updates, and text tokens (presentation UI still pending)
-- SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards; dialogue and quest JSON loaders validate world package files (journal UI still pending)
-- Unit tests cover a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, party/mood behavior, condition evaluation, and dialogue branching
+- SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards; dialogue, quest, banter, item and overlay data are validated through the world SDK
+- Conditional map overlays alter collision, decor and placed objects per save-state snapshot without mutating the cached base map
+- World authoring tools: `python tools/validate.py worlds/_template` and `python tools/new_world.py "My World"`
+- The neutral `_template` showcase includes dialogue, choices, portrait metadata, banter, quests, items and conditional overlays
+- Unit tests cover runtime combat and Dreamreach, party/mood behavior, manifest schemas, condition evaluation, dialogue/quest progression, banter selection, map overlays, whole-world validation and world scaffolding
 
 ---
 
