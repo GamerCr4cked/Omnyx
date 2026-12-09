@@ -6,12 +6,16 @@ current line and choices without knowing how the world stores its dialogue.
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any
 
 from .conditions import evaluate
+from .manifest import ID_PATTERN
+from .schema import WorldError
 
 _TOKEN = re.compile(r"\{(player|party|flag:[^{}]+|item:[^{}]+)\}")
 _INLINE_IF = re.compile(
@@ -216,3 +220,28 @@ class DialogueSession:
             return str(value) if value is not None else ""
 
         return _TOKEN.sub(token, text)
+
+
+
+def load_dialogue(world_path: Path, dialogue_id: str) -> dict[str, Any]:
+    """Load and structurally validate one dialogue file from a world package."""
+    if not ID_PATTERN.fullmatch(dialogue_id):
+        raise WorldError(f"invalid dialogue id: {dialogue_id!r}")
+    path = world_path / "dialogue" / f"{dialogue_id}.json"
+    if not path.is_file():
+        raise WorldError(f"dialogue '{dialogue_id}' not found")
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise WorldError(f"dialogue/{path.name}: invalid JSON: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise WorldError(f"dialogue/{path.name}: top level must be an object")
+    if raw.get("id") != dialogue_id:
+        raise WorldError(
+            f"dialogue/{path.name}: id is {raw.get('id')!r}, expected {dialogue_id!r}"
+        )
+    try:
+        DialogueSession(raw)
+    except (DialogueError, TypeError, ValueError) as exc:
+        raise WorldError(f"dialogue/{path.name}: {exc}") from exc
+    return raw
