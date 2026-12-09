@@ -3,23 +3,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .manifest import ID_PATTERN
-from .schema import WorldError
-
-
-@dataclass(frozen=True)
-class ItemDef:
-    id: str
-    name: str
-    stack_size: int
-    kind: str
-    consumable: bool
-    description: str = ""
-    raw: dict[str, Any] | None = None
+from .schema import ItemDef, WorldError
 
 
 def load_items(world_path: Path) -> dict[str, ItemDef]:
