@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from game.sdk.dialogue import DialogueError, DialogueSession
+from game.sdk.dialogue import DialogueError, DialogueSession, load_dialogue
+from game.sdk.schema import WorldError
 
 
 class DialogueSessionTests(unittest.TestCase):
@@ -75,6 +79,18 @@ class DialogueSessionTests(unittest.TestCase):
             DialogueSession({"lines": "not-a-list"})
         with self.assertRaises(DialogueError):
             DialogueSession({"lines": [{"choices": "not-a-list"}]})
+
+    def test_dialogue_file_loader_validates_package_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dialogue").mkdir()
+            (root / "dialogue" / "greeting.json").write_text(
+                json.dumps({"id": "greeting", "lines": [{"text": "Hello"}]}),
+                encoding="utf-8",
+            )
+            self.assertEqual(load_dialogue(root, "greeting")["id"], "greeting")
+            with self.assertRaises(WorldError):
+                load_dialogue(root, "../greeting")
 
 
 if __name__ == "__main__":
