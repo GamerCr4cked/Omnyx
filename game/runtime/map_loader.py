@@ -111,47 +111,38 @@ class GameMap:
         
         for action in actions:
             anchor = self.anchors.get(action.anchor_id)
-            if anchor is None:
+            if anchor is None or action.anchor_id in self.resolved:
                 continue
-            
-            # Find the real object this anchor points to
-            real_obj = self.data.objects_of("door")
-            for obj in self.data.objects:
-                if obj.id == anchor.get("real_object"):
-                    real_obj = obj
-                    break
-            else:
+
+            real_object_id = anchor.get("real_object")
+            if not isinstance(real_object_id, str) or not real_object_id:
                 continue
-            
-            # Apply the action
+            real_obj = next(
+                (obj for obj in self.data.objects if obj.id == real_object_id),
+                None,
+            )
+            if real_obj is None:
+                continue
+
+            # Unknown actions are ignored and do not consume a permanent anchor.
             if action.action == "open":
-                # Open a door/seal - clear collision and update decor
                 real_obj.data["removes_collision"] = True
-                real_obj.data["becomes"] = real_obj.data.get("becomes", "")
-                changed = resolve_object(self, real_obj)
-                changed_tiles.extend(changed)
-                
+                if "becomes" not in real_obj.data:
+                    real_obj.data["becomes"] = ""
             elif action.action == "reveal":
-                # Reveal hidden information - could add a flag or reveal a false wall
-                if real_obj.type == "false_wall":
-                    real_obj.data["removes_collision"] = True
-                    real_obj.data["becomes"] = real_obj.data.get("becomes", "grass_tall")
-                    changed = resolve_object(self, real_obj)
-                    changed_tiles.extend(changed)
-                    
+                if real_obj.type != "false_wall":
+                    continue
+                real_obj.data["removes_collision"] = True
+                real_obj.data.setdefault("becomes", "grass_tall")
             elif action.action == "repair":
-                # Repair a bridge - add stepping stones or clear water
-                real_obj.data["removes_collision"] = False
-                real_obj.data["becomes"] = real_obj.data.get("becomes", "path")
-                changed = resolve_object(self, real_obj)
-                changed_tiles.extend(changed)
-                
-            elif action.action == "read":
-                # Read is informational - could set a flag or trigger dialogue
-                # The "data" field on the action can carry narrative content
-                pass
-            
-            # If permanent, mark the anchor as resolved so it can't be used again
+                # Repairing a bridge clears the water/obstacle collision.
+                real_obj.data["removes_collision"] = True
+                real_obj.data.setdefault("becomes", "path")
+            elif action.action != "read":
+                continue
+
+            if action.action != "read":
+                changed_tiles.extend(resolve_object(self, real_obj))
             if action.permanent:
                 self.resolved.add(action.anchor_id)
         

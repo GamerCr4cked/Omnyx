@@ -217,6 +217,30 @@ class CombatTestCase(unittest.TestCase):
         self.assertFalse(bram.health.downed)
         self.assertGreater(bram.health.hp, 0)
 
+    # -- Tether ---------------------------------------------------------------
+    def test_tether_autocast_targets_nearest_enemy_without_mana(self) -> None:
+        scene = self.make_scene(16, 16, "right")
+        near = self.enemy(scene, "wisp")
+        near.place_at(18, 16, "left")
+        far = self.place_wolf(scene, 20, 16)
+        scene.player.mana = 0
+        near_hp = near.health.hp
+        far_hp = far.health.hp
+
+        self.assertTrue(scene.combat.autocast_nearest(scene.player, scene.party))
+        self.assertEqual(near.health.hp, near_hp - scene.combat.cast_spell.damage)
+        self.assertEqual(far.health.hp, far_hp)
+        self.assertEqual(scene.player.mana, 0)
+
+    def test_tether_autowalk_waits_for_each_step_to_finish(self) -> None:
+        scene = self.make_scene(16, 16, "right")
+        scene.combat.enemies.clear()
+        scene.trigger_tether_autowalk((1, 0))
+        for _ in range(30):
+            scene.update(1 / 60)
+        self.assertEqual((scene.player.tx, scene.player.ty), (18, 16))
+        self.assertEqual(scene.autowalk_steps, 0)
+
     # -- death ----------------------------------------------------------------
     def test_player_death_flags_defeat_and_respawn_restores(self) -> None:
         scene = self.make_scene(16, 16, "right")

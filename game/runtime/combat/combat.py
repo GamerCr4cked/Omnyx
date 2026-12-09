@@ -385,6 +385,38 @@ class Combat:
         self._add_bolt(sx, sy, end_x, end_y, spell.element)
         return False
 
+    def autocast_nearest(self, player, party) -> bool:
+        """Resolve the Tether autocast hook without spending player mana."""
+        spell = self.cast_spell
+        if spell is None or player.health.downed or self.game_map is None:
+            self.notice("Nature stirs, but finds no spell to use.")
+            return False
+
+        candidates = [
+            enemy for enemy in self.enemies
+            if not enemy.dead
+            and abs(enemy.tx - player.tx) + abs(enemy.ty - player.ty) <= spell.reach
+        ]
+        if not candidates:
+            self.notice("Your hand moves, but nothing answers.")
+            return False
+
+        target = min(
+            candidates,
+            key=lambda enemy: (
+                abs(enemy.tx - player.tx) + abs(enemy.ty - player.ty),
+                enemy.ty,
+                enemy.tx,
+            ),
+        )
+        player.face_towards(target.tx, target.ty)
+        player.start_cast()
+        self.cast_timer = max(self.cast_timer, 0.2)
+        self._apply_damage(target, spell.damage, player.tx, player.ty, "spell")
+        self._add_bolt(player.tx, player.ty, target.tx, target.ty, spell.element)
+        self.notice(f"{spell.name} answers without your choice.")
+        return True
+
     def _openable_at(self, tx: int, ty: int, spell: SpellDef):
         assert self.game_map is not None
         for obj in self.game_map.data.objects:

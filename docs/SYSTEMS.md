@@ -302,6 +302,18 @@ Neither effect is dangerous. Both are unsettling, which is the point.
 - a pending-change queue applied on waking, so nothing mutates mid-dream
 - re-entry mutation hooks for unstable tiles
 
+### Current M3 implementation
+
+The first template implementation uses a paired-map convention:
+
+- A waking map named `<map_id>` may have a sibling `<map_id>_dream` map with type `dream`.
+- Sleeping at a bed or campfire enters that sibling map when it exists. A map without a sibling still restores the Dream resource but does not start a Dreamreach.
+- Put a `dream_anchor` with the same id in both maps. On the waking map, set `real_object` to the id of the object that the anchor controls. On the dream map, set `action`, `cost`, and optional `permanent`.
+- Press `E` beside a dream anchor to queue its action. Press `E` away from an anchor to wake and apply the queue to the waking map.
+- The runtime caches loaded maps for the current session, so a resolved source-world object stays changed when the player returns to it. Persistent saves are still M5.
+
+The template currently demonstrates one `open` action in `cottage_dream`, linked to `rock_cottage`. This is a vertical slice, not the complete Dreamreach authoring system: `reveal`, `repair`, `read`, allowed-action validation, and richer dream layouts still need implementation and tests.
+
 ---
 
 ## 9. Cinematic scenes — "Stage mode"

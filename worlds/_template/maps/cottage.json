@@ -55,6 +55,14 @@
       "y": 2
     },
     {
+      "type": "dream_anchor",
+      "id": "anchor_rock",
+      "x": 3,
+      "y": 8,
+      "real_object": "rock_cottage",
+      "actions": ["open"]
+    },
+    {
       "type": "breakable",
       "id": "rock_cottage",
       "x": 3,

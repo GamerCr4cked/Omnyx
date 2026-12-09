@@ -123,7 +123,8 @@ class Dream:
         return self.current > 0 and self.in_dream
 
     def spend(self, amount: int = 1) -> bool:
-        if not self.in_dream or self.current < amount:
+        amount = int(amount)
+        if amount <= 0 or not self.in_dream or self.current < amount:
             return False
         self.current -= amount
         return True
@@ -132,12 +133,18 @@ class Dream:
         self.current = self.maximum
 
     def begin_dream(self, dream_map_id: str) -> None:
+        if not dream_map_id:
+            raise ValueError("dream_map_id must not be empty")
+        if self.in_dream:
+            raise RuntimeError("cannot begin a second Dreamreach before waking")
         self.in_dream = True
         self.dream_map_id = dream_map_id
         self.pending_actions = []
 
     def queue_action(self, action: DreamAction) -> bool:
         if not self.in_dream or not self.can_act():
+            return False
+        if any(queued.anchor_id == action.anchor_id for queued in self.pending_actions):
             return False
         if self.spend(action.cost):
             self.pending_actions.append(action)
@@ -189,10 +196,16 @@ class Tether:
         return self.current / self.maximum
 
     def spend(self, amount: int) -> None:
+        amount = int(amount)
+        if amount <= 0:
+            return
         self.current = max(0, self.current - amount)
         self._update_hooks()
 
     def recover(self, amount: int) -> None:
+        amount = int(amount)
+        if amount <= 0:
+            return
         self.current = min(self.maximum, self.current + amount)
         self._update_hooks()
 
@@ -211,7 +224,7 @@ class Tether:
 
     def next_threshold(self) -> tuple[int, str, str] | None:
         """Return the next threshold below current Tether."""
-        for threshold, hook_name, desc in reversed(self.THRESHOLDS):
+        for threshold, hook_name, desc in self.THRESHOLDS:
             if self.current > threshold:
                 return (threshold, hook_name, desc)
         return None
