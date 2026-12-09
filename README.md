@@ -42,7 +42,8 @@ What works today:
 - Tether thresholds, nearest-target free autocast, sequential involuntary steps, and queued story hooks for later dialogue/stage systems
 - death fade and respawn at the last safe point
 - a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
-- Unit tests cover a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, party/mood behavior, and the SDK condition evaluator
+- SDK dialogue flow now supports conditional lines and choices, branching labels, flag updates, and text tokens (presentation UI still pending)
+- Unit tests cover a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, party/mood behavior, condition evaluation, and dialogue branching
 
 ---
 
