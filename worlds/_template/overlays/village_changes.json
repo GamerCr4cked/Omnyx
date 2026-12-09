@@ -1,0 +1,54 @@
+{
+  "map": "village",
+  "overlays": [
+    {
+      "id": "restored_path",
+      "when": {
+        "flags": {
+          "bridge_repaired": true
+        }
+      },
+      "collision": [
+        {
+          "x": 10,
+          "y": 10,
+          "value": 0
+        }
+      ],
+      "decor": [
+        {
+          "x": 10,
+          "y": 10,
+          "tile": "flower"
+        }
+      ],
+      "objects_add": [
+        {
+          "type": "npc",
+          "id": "npc_guide_after",
+          "x": 10,
+          "y": 10,
+          "char": "fen",
+          "dialogue": "greeting"
+        }
+      ]
+    },
+    {
+      "id": "post_story_marker",
+      "when": {
+        "quests": {
+          "first_steps": "done"
+        }
+      },
+      "objects_add": [
+        {
+          "type": "sign",
+          "id": "sign_story_complete",
+          "x": 11,
+          "y": 10,
+          "text": "The journey continues."
+        }
+      ]
+    }
+  ]
+}
