@@ -108,19 +108,19 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** the platform can load a world it has never seen.
 
-**M4 foundation (2026-12-09):** `game/sdk/conditions.py` provides a world-agnostic, fail-closed condition evaluator for flags, inventory counts, companion moods and quest states. It supports nested `all`/`any`/`not`, literal comparisons and numeric operators. `game/sdk/dialogue.py` adds a presentation-independent dialogue session with conditional lines/choices, label jumps, flag writes, and text-token expansion. `game/sdk/quests.py` adds quest availability, step conditions, choice tracking, completion flags, and XP rewards. `load_dialogue()` and `load_quests()` now read and validate the corresponding world-package JSON files. Portrait rendering and the in-game dialogue/quest journal UI remain unfinished.
+**M4 complete (2026-12-09):** the SDK validates manifests and loads maps, characters, enemies, spells, items, dialogue, quests, banter and overlays. The condition evaluator is shared by dialogue, quests and overlays. Dialogue carries portrait metadata and supports choices, branches, flags and tokens; banter has participant/condition/cooldown selection; quests track unlocks, step conditions, choices and rewards; overlays return save-state-specific map copies. `tools/validate.py` performs whole-world validation and cross-reference checks, while `tools/new_world.py` scaffolds a fresh package. The neutral `_template` exercises these features. Presentation screens and persistent save integration are M5/runtime work.
 
-- [ ] `world.json` manifest parsing
+- [x] `world.json` manifest parsing and validation
 - [x] Condition/flag evaluator (generic flags, items, moods, quests; nested all/any/not and fail-closed operators)
-- [ ] Dialogue runtime with portraits, choices, tokens
-- [ ] Banter system
-- [ ] Quest and side-story runtime
-- [ ] Map mutation overlays
-- [ ] `tools/validate.py`
-- [ ] `tools/new_world.py`
-- [ ] `_template` world that exercises every feature
+- [x] Dialogue runtime with portraits, choices, tokens
+- [x] Banter system (dialogue-authored and standalone entries, condition/participant/cooldown selection)
+- [x] Quest and side-story runtime (unlock conditions, steps, choices, rewards, side-story dependency validation)
+- [x] Map mutation overlays (collision, decor and object add/remove, applied to isolated map copies)
+- [x] `tools/validate.py`
+- [x] `tools/new_world.py`
+- [x] Neutral `_template` showcase world that exercises every SDK feature without Exile story content
 
-**Done when:** `_template` runs and validates, and it contains no Exile content.
+**Done — 2026-12-09:** `_template` passes the whole-world validator and its SDK showcase tests; its dialogue, quests, banter and item data are neutral sample content. The platform can now create and structurally validate a new world package.
 
 ---
 
