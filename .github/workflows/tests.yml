@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - "m3-*"
+      - "m4-*"
   pull_request:
     branches:
       - main
