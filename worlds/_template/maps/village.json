@@ -182,6 +182,7 @@
       "y": 6,
       "enemy": "warden",
       "facing": "down"
-    }
+    },
+    {"type":"npc","id":"npc_guide_marker","x":10,"y":10,"char":"fen","dialogue":"greeting"}
   ]
 }

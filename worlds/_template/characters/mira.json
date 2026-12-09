@@ -1,6 +1,6 @@
 {
   "id": "mira",
-  "name": "Mira",
+  "name": "Climber",
   "sprite": "mira.png",
   "health": 10,
   "ai": {

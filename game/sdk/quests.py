@@ -42,15 +42,42 @@ class QuestJournal:
             if not isinstance(definition, Mapping):
                 raise QuestError("every quest definition must be an object")
             quest_id = definition.get("id")
-            if not isinstance(quest_id, str) or not quest_id:
-                raise QuestError("quest definition requires a non-empty id")
+            if not isinstance(quest_id, str) or not ID_PATTERN.fullmatch(quest_id):
+                raise QuestError("quest definition requires a valid lowercase id")
             if quest_id in self.definitions:
                 raise QuestError(f"duplicate quest id: {quest_id}")
             steps = definition.get("steps", [])
             if not isinstance(steps, list) or not steps:
                 raise QuestError(f"quest '{quest_id}' requires a non-empty steps list")
-            if not all(isinstance(step, Mapping) for step in steps):
-                raise QuestError(f"quest '{quest_id}' steps must be objects")
+            step_ids: set[str] = set()
+            for step in steps:
+                if not isinstance(step, Mapping):
+                    raise QuestError(f"quest '{quest_id}' steps must be objects")
+                step_id = step.get("id")
+                if not isinstance(step_id, str) or not ID_PATTERN.fullmatch(step_id):
+                    raise QuestError(f"quest '{quest_id}' has a step without a valid id")
+                if step_id in step_ids:
+                    raise QuestError(f"quest '{quest_id}' has duplicate step id '{step_id}'")
+                step_ids.add(step_id)
+                choices = step.get("choices", [])
+                if not isinstance(choices, list) or not all(
+                    isinstance(choice, str) and choice for choice in choices
+                ):
+                    raise QuestError(f"quest '{quest_id}' step '{step_id}' choices must be strings")
+                if len(choices) != len(set(choices)):
+                    raise QuestError(f"quest '{quest_id}' step '{step_id}' has duplicate choices")
+            unlocks = definition.get("unlocks", {})
+            if not isinstance(unlocks, Mapping):
+                raise QuestError(f"quest '{quest_id}' unlocks must be an object")
+            reward = definition.get("reward", {})
+            if not isinstance(reward, Mapping):
+                raise QuestError(f"quest '{quest_id}' reward must be an object")
+            reward_xp = reward.get("xp", 0)
+            reward_flags = reward.get("flags", {})
+            if not isinstance(reward_xp, int) or isinstance(reward_xp, bool) or reward_xp < 0:
+                raise QuestError(f"quest '{quest_id}' reward XP must be a non-negative integer")
+            if not isinstance(reward_flags, Mapping):
+                raise QuestError(f"quest '{quest_id}' reward flags must be an object")
             self.definitions[quest_id] = definition
 
     def available(self, quest_id: str) -> bool:

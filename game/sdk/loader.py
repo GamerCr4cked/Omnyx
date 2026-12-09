@@ -14,6 +14,7 @@ from ..core import log
 from ..core.paths import ASSETS_DIR, DEFAULT_ATLAS_DIR
 from .manifest import load_manifest
 from .schema import MapData, MapObject, WorldError, WorldManifest
+from .overlays import apply_overlays, load_overlays
 
 VALID_FACINGS = frozenset({"up", "down", "left", "right"})
 MAX_MAP_SIDE = 512
@@ -40,7 +41,13 @@ class World:
             return []
         return sorted(path.stem for path in maps_dir.glob("*.json"))
 
-    def load_map(self, map_id: str) -> MapData:
+    def load_map(self, map_id: str, state: dict[str, Any] | None = None) -> MapData:
+        """Load a map and apply matching conditional overlays for this save state."""
+        base = self._load_base_map(map_id)
+        overlays = load_overlays(self.path, map_id)
+        return apply_overlays(base, overlays, state) if overlays else base
+
+    def _load_base_map(self, map_id: str) -> MapData:
         cached = self._maps.get(map_id)
         if cached is not None:
             return cached
@@ -144,6 +151,35 @@ class World:
         )
         return data
 
+    # -- world content ---------------------------------------------------------
+    def load_characters(self):
+        from .characters import load_characters
+        return load_characters(self.path, self.manifest.characters)
+
+    def load_enemies(self):
+        from .enemies import load_enemies
+        return load_enemies(self.path)
+
+    def load_spells(self):
+        from .spells import load_spells
+        return load_spells(self.path, self.manifest.spells_start)
+
+    def load_dialogue(self, dialogue_id: str):
+        from .dialogue import load_dialogue
+        return load_dialogue(self.path, dialogue_id)
+
+    def load_quests(self):
+        from .quests import load_quests
+        return load_quests(self.path)
+
+    def load_banter(self):
+        from .banter import load_banter
+        return load_banter(self.path)
+
+    def load_items(self):
+        from .items import load_items
+        return load_items(self.path)
+
     # -- art ------------------------------------------------------------------
     def resolve_asset(self, name: str) -> Path:
         """Find an image in the world first, then the shared/default packs."""
@@ -217,8 +253,9 @@ def _parse_objects(
                 raise WorldError(f"{where}: facing must be up/down/left/right")
             target = data.get("to_map", "")
             if target:
-                if not isinstance(target, str):
-                    raise WorldError(f"{where}: to_map must be a map id")
+                from .manifest import ID_PATTERN
+                if not isinstance(target, str) or not ID_PATTERN.fullmatch(target):
+                    raise WorldError(f"{where}: to_map must be a valid map id")
                 target_path = world_path / "maps" / f"{target}.json"
                 if not target_path.exists():
                     raise WorldError(

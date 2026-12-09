@@ -77,19 +77,15 @@ class QuestJournalTests(unittest.TestCase):
         journal.start("side_well_witch")
         self.assertEqual(journal.status("side_well_witch"), "active")
 
-    def test_invalid_reward_does_not_partially_complete_quest(self) -> None:
-        self.state["flags"]["arc"] = 2
+    def test_invalid_reward_is_rejected_before_quest_can_start(self) -> None:
         definition = [{
             "id": "broken",
             "steps": [{"id": "finish"}],
             "reward": {"xp": -1, "flags": {"should_not_apply": True}},
         }]
-        journal = QuestJournal(definition, self.state)
-        self.assertTrue(journal.start("broken"))
         with self.assertRaises(QuestError):
-            journal.complete_step("broken")
-        self.assertEqual(journal.status("broken"), "active")
-        self.assertEqual(self.state["quest_progress"]["broken"]["step"], 0)
+            QuestJournal(definition, self.state)
+        self.assertNotIn("broken", self.state["quests"])
         self.assertNotIn("should_not_apply", self.state["flags"])
 
     def test_quest_file_loader_reads_sorted_definitions(self) -> None:
@@ -121,6 +117,16 @@ class QuestJournalTests(unittest.TestCase):
             )
             with self.assertRaises(WorldError):
                 load_quests(root)
+
+    def test_invalid_step_and_reward_definitions_are_rejected_early(self) -> None:
+        with self.assertRaisesRegex(QuestError, "step without a valid id"):
+            QuestJournal([{"id": "bad_step", "steps": [{"text": "Missing id"}]}])
+        with self.assertRaisesRegex(QuestError, "reward XP"):
+            QuestJournal([{"id": "bad_reward", "steps": [{"id": "one"}],
+                           "reward": {"xp": -1}}])
+        with self.assertRaisesRegex(QuestError, "duplicate step id"):
+            QuestJournal([{"id": "duplicate", "steps": [
+                {"id": "same"}, {"id": "same"}]}])
 
 
 if __name__ == "__main__":

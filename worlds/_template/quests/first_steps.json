@@ -1,0 +1,35 @@
+{
+  "id": "first_steps",
+  "title": "First Steps",
+  "type": "main",
+  "requires": {
+    "flags": {
+      "guide_met": true
+    }
+  },
+  "steps": [
+    {
+      "id": "find_path",
+      "text": "Find the old path.",
+      "condition": {
+        "flags": {
+          "accepted_guidance": true
+        }
+      }
+    },
+    {
+      "id": "choose_route",
+      "text": "Choose how to continue.",
+      "choices": [
+        "forest",
+        "river"
+      ]
+    }
+  ],
+  "reward": {
+    "xp": 25,
+    "flags": {
+      "first_steps_complete": true
+    }
+  }
+}

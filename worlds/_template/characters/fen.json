@@ -1,6 +1,6 @@
 {
   "id": "fen",
-  "name": "Fen",
+  "name": "Scout",
   "sprite": "fen.png",
   "health": 12,
   "ai": {

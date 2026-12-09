@@ -63,7 +63,7 @@ class DialogueSession:
         data: Mapping[str, Any],
         state: MutableMapping[str, Any] | None = None,
         *,
-        player_name: str = "Ren",
+        player_name: str = "Traveler",
         party_names: tuple[str, ...] | list[str] = (),
     ) -> None:
         raw_lines = data.get("lines")
@@ -81,13 +81,26 @@ class DialogueSession:
         self._lines = list(raw_lines)
         self._labels: dict[str, int] = {}
         for index, line in enumerate(self._lines):
+            if not isinstance(line.get("speaker", "narrator"), str):
+                raise DialogueError(f"dialogue line {index} speaker must be a string")
+            if not isinstance(line.get("text", ""), str):
+                raise DialogueError(f"dialogue line {index} text must be a string")
+            for field_name in ("portrait", "sfx", "music", "flash"):
+                if field_name in line and not isinstance(line[field_name], str):
+                    raise DialogueError(f"dialogue line {index} {field_name} must be a string")
+            for field_name in ("shake", "wait"):
+                value = line.get(field_name, 0)
+                if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+                    raise DialogueError(f"dialogue line {index} {field_name} must be non-negative")
+            if "set" in line and not isinstance(line["set"], Mapping):
+                raise DialogueError(f"dialogue line {index} set must be an object")
             label = line.get("label", "")
             if label:
-                if not isinstance(label, str) or label in self._labels:
+                if not isinstance(label, str) or not ID_PATTERN.fullmatch(label) or label in self._labels:
                     raise DialogueError(f"invalid or duplicate dialogue label: {label!r}")
                 self._labels[label] = index
 
-        for line in self._lines:
+        for index, line in enumerate(self._lines):
             targets = []
             if line.get("goto"):
                 targets.append(line["goto"])
@@ -97,6 +110,10 @@ class DialogueSession:
             for choice in raw_choices:
                 if not isinstance(choice, Mapping):
                     raise DialogueError("every dialogue choice must be an object")
+                if not isinstance(choice.get("text", ""), str):
+                    raise DialogueError(f"dialogue line {index} choice text must be a string")
+                if "set" in choice and not isinstance(choice["set"], Mapping):
+                    raise DialogueError(f"dialogue line {index} choice set must be an object")
                 if choice.get("goto"):
                     targets.append(choice["goto"])
             for target in targets:
@@ -225,7 +242,7 @@ class DialogueSession:
 
 def load_dialogue(world_path: Path, dialogue_id: str) -> dict[str, Any]:
     """Load and structurally validate one dialogue file from a world package."""
-    if not ID_PATTERN.fullmatch(dialogue_id):
+    if not isinstance(dialogue_id, str) or not ID_PATTERN.fullmatch(dialogue_id):
         raise WorldError(f"invalid dialogue id: {dialogue_id!r}")
     path = world_path / "dialogue" / f"{dialogue_id}.json"
     if not path.is_file():

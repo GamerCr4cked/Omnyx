@@ -1,0 +1,40 @@
+{
+  "id": "greeting",
+  "lines": [
+    {
+      "speaker": "guide",
+      "portrait": "fen.png",
+      "text": "Welcome, {player}. The village is yours to explore."
+    },
+    {
+      "speaker": "guide",
+      "text": "Have you found the old path?",
+      "choices": [
+        {
+          "text": "I will look for it.",
+          "goto": "encouraged",
+          "set": {
+            "accepted_guidance": true
+          }
+        },
+        {
+          "text": "Not yet.",
+          "goto": "patient"
+        }
+      ]
+    },
+    {
+      "label": "encouraged",
+      "speaker": "guide",
+      "text": "Good. Take this rope: {item:rope}.",
+      "set": {
+        "guide_met": true
+      }
+    },
+    {
+      "label": "patient",
+      "speaker": "guide",
+      "text": "No rush. Ask again when you are ready."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "quiet_well",
+  "title": "The Quiet Well",
+  "type": "side",
+  "unlocks": {
+    "after_arc": 0
+  },
+  "steps": [
+    {
+      "id": "inspect_well",
+      "text": "Inspect the old well."
+    },
+    {
+      "id": "report",
+      "text": "Decide whether to tell the guide.",
+      "choices": [
+        "tell_guide",
+        "keep_quiet"
+      ]
+    }
+  ],
+  "reward": {
+    "xp": 15,
+    "flags": {
+      "well_resolved": true
+    }
+  }
+}

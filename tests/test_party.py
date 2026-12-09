@@ -65,7 +65,7 @@ class PartyTests(unittest.TestCase):
 
         self.assertTrue(fen.joined)
         self.assertIn("fen", scene.party.joined)
-        self.assertIn("Fen joins you", scene.party_message)
+        self.assertIn("Scout joins you", scene.party_message)
 
         scene.app.input.hit_keys = {pygame.K_e}
         scene.update(1 / 60)
@@ -73,7 +73,7 @@ class PartyTests(unittest.TestCase):
 
         self.assertFalse(fen.joined)
         self.assertNotIn("fen", scene.party.joined)
-        self.assertIn("Fen stays here", scene.party_message)
+        self.assertIn("Scout stays here", scene.party_message)
 
     def test_joined_companion_paths_to_the_player(self) -> None:
         scene = self.make_scene()
@@ -290,7 +290,7 @@ class MoodRuntimeTests(unittest.TestCase):
         bram.set_mood("trust", 2)
         scene.player.place_at(3, 9, "right")
         label = scene.party.interaction_label(scene.player)
-        self.assertIn("Talk to Bram", label)
+        self.assertIn("Talk to Guardian", label)
         self.assertIn("trust 2/3", label)
 
 

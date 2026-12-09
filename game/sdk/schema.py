@@ -130,6 +130,18 @@ class SpellDef:
     raw: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class ItemDef:
+    """A generic world item; effects remain data-driven."""
+    id: str
+    name: str
+    stack_size: int
+    kind: str
+    consumable: bool
+    description: str = ""
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
 @dataclass
 class WorldManifest:
     """`world.json`, parsed and checked for the fields the platform needs."""
