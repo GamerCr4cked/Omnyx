@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` evaluates shared flag, item, mood and quest-state conditions. `game/sdk/dialogue.py` runs data-driven dialogue branches, conditional lines and choices, label jumps, flag writes, and text tokens without depending on pygame. `game/sdk/quests.py` tracks quest unlocks, active steps, step conditions, player choices, completion flags, and XP rewards. The SDK loaders read and validate dialogue/<id>.json and every quests/*.json file. The in-game dialogue/quest presentation, portrait rendering, NPCs, triggers, overlays and Stage sets remain unfinished. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+**Implementation status (M4 complete):** the SDK validates world manifests and loads maps, characters, enemies, spells, items, dialogue, quests and banter. Shared conditions power dialogue, quests and map overlays. Dialogue supports portrait metadata, choices, labels, conditional lines, flags and text tokens. Banter supports one-line dialogue entries marked `banter: true` and standalone `banter/*.json` files, with conditions, participant gates, weights and cooldowns. Quest journals track unlocks, steps, choices and rewards. Conditional map overlays safely copy a base map before applying collision, decor and object changes for a supplied save-state snapshot. `tools/validate.py` checks package structure and cross-references; `tools/new_world.py` creates a starter package. Presentation screens and persistent save integration are later runtime milestones.
 
 ---
 
@@ -16,8 +16,10 @@ worlds/exile/
   characters/             one JSON per character
   enemies/                one JSON per hostile archetype
   maps/                   one JSON per map
-  dialogue/               one JSON per conversation
+  dialogue/               one JSON per conversation (or one-line banter)
+  banter/                 optional standalone ambient lines
   quests/                 one JSON per quest or side story
+  overlays/               conditional map mutations
   stages/                 parallax sets for Stage-mode scenes
   spells/                 spell definitions
   items/                  item definitions
@@ -256,7 +258,7 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 
 **Tokens:** `{player}`, `{party}`, `{flag:name}`, `{item:name}`, `{if flag:name}…{else}…{end}`. The current SDK dialogue session expands these tokens and evaluates line/choice conditions. It applies each line's `set` flags on entry and a selected choice's `set` flags before following its `goto`. Use load_dialogue(world_path, dialogue_id) to read a validated package file. The presentation layer still needs to render portraits, text, and choice selection.
 
-**Banter** uses the same structure with a single line and a `banter: true` flag, so the runtime routes it into the walking bubble system instead of the dialogue box.
+**Banter** uses the same structure with exactly one line and a top-level `banter: true` flag. The SDK extracts it into the walking-banter pool rather than a dialogue session. An equivalent compact format may be authored as one file in `banter/`; it supports `id`, `text`, `speaker`, `portrait`, `if`, `participants`, `cooldown` and `weight`. `BanterPool.choose(state, tick=..., participants=...)` returns the next eligible line or `None`. Conditions and participant requirements are checked before cooldown-aware weighted selection.
 
 ---
 
@@ -309,13 +311,28 @@ Maps change between arcs. Rather than duplicating a whole map, a world declares 
 }
 ```
 
-Overlays are applied in declaration order on load. Conditions use the same flag evaluator as everything else.
+Store each overlay set in `overlays/<file>.json`; the top-level `map` selects its target. Overlays are applied in declaration order when `World.load_map(map_id, state)` is called. Conditions use the same flag, item, mood and quest evaluator as dialogue. The returned map is a copy; the cached base map is never modified. Collision rectangles use `x`, `y`, optional `w`/`h` (default 1), and `value` (0 or 1). Decor edits use `x`, `y` and a tile name already in the map palette. `objects_add` and `objects_remove` update placed objects.
 
 This is how the world is allowed to visibly heal, burn, or rebuild without doubling the map count.
 
 ---
 
 ## 9. Spells, enemies and items
+
+Items live in `items/<id>.json`:
+
+```json
+{
+  "id": "rope",
+  "name": "Rope",
+  "stack_size": 5,
+  "kind": "tool",
+  "consumable": false,
+  "description": "A sturdy length of rope."
+}
+```
+
+The SDK validates the id, display name, stack size, kind and consumable flag, then exposes definitions through `World.load_items()`. Runtime inventory and item effects are consumed by later progression/save work.
 
 Spells live in `spells/` and are listed for Ren in `world.json` under `spells_start`.
 
@@ -460,17 +477,20 @@ All placeholder art is **generated**, not drawn by hand, by `tools/make_art.py`.
 
 ## 12. Validation
 
-`tools/validate.py` runs before every build and fails on:
+Run the validator explicitly:
 
-- missing asset files referenced by any JSON
-- doors with no return door
-- dialogue `goto` targets that do not exist
-- quests whose `requires` include a main-story flag exclusively
-- spells that grant damage but open nothing (a spell must be a weapon *and* a key)
-- spells or enemies with numbers outside their declared ranges
-- `spells_start` ids with no matching `spells/<id>.json`
-- enemy placements that reference an unknown enemy id
-- maps with mismatched layer sizes
-- characters with an `instinct.type` the runtime does not implement
+```powershell
+python tools/validate.py worlds/_template
+python tools/validate.py worlds/my-world --assets
+```
 
-The validator is the contract. If a world validates, the runtime can play it.
+The validator checks manifest fields and safe ids, start-map existence and walkable start coordinates, map layers and object bounds, door targets, character/enemy/spell/item definitions, dialogue labels and choices, quest steps and rewards, side-story dependency rules, banter entries, overlay targets and mutations, and references from placed objects to characters, enemies, items and dialogue. `--assets` additionally resolves the cover, player sprite, character sprites and enemy sprites against the world and shared art packs.
+
+Create a starter package with:
+
+```powershell
+python tools/new_world.py "My World"
+python tools/validate.py worlds/my-world
+```
+
+The creator refuses to overwrite an existing world folder. Passing validation confirms structural and cross-reference validity, not that a complete story or presentation UI has been authored.
