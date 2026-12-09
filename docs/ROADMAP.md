@@ -88,7 +88,7 @@ Milestones, in order. Each one ends with something that runs.
 - [x] Downed state and revival
 - [x] Mana and spell system with `opens` tags
 - [x] First three enemies + one boss archetype
-- [ ] Dream resource, pending-change queue, and one working anchor
+- [x] Dream resource, pending-change queue, and one working anchor
 - [ ] Tether resource and the graded loss-of-control hooks
 - [x] Death → respawn at safe point
 
@@ -98,9 +98,9 @@ Milestones, in order. Each one ends with something that runs.
 
 **M3 follow-up (2026-12-09):** Dream/Tether resources now reject invalid spending and nested Dreamreach entry; Tether threshold lookup returns the nearest lower threshold. Dream-anchor resolution is guarded, permanent anchors cannot be reused, and bridge repair clears collision. The 60-point hook now walks one tile at a time without teleporting or accepting movement input mid-step. The 40-point hook casts the selected spell at the nearest in-range enemy without spending mana. Lower thresholds enqueue typed story hooks for M4 dialogue and M6 Stage sequences to consume.
 
-**Known cuts:** Dream map entry/exit and cross-map anchor routing are still unfinished; M3 is not complete. No XP, no sound, no ranged enemies; damage numbers and shake are always on. Spells are cast-only from the HUD — no spell switching menu yet. HUD does not auto-hide. Mana does not regenerate, and companion HP is restored on map entry; both wait for the rest/saving systems.
+**Known cuts:** only the template cottage has a Dreamreach map and one working anchor; broader anchor action types and authoring validation need more coverage. The 20/10/0 Tether hooks are event hand-offs, not complete dialogue or Stage sequences; M3 remains in progress. No XP, no sound, no ranged enemies; damage numbers and shake are always on. Spells are cast-only from the HUD — no spell switching menu yet. HUD does not auto-hide. Mana does not regenerate, and companion HP is restored on map entry; both wait for the rest/saving systems.
 
-**Tests:** 68 unit tests total; 11 new tests cover Dream/Tether invariants, anchor mutation, free nearest-target autocast, and sequential Tether autowalk. The existing 20 combat tests still cover attack/cooldown/miss, knockback collision, invulnerability, down/revive, mana and range, bramble opening (including no double-resolve), enemy notice/chase/return, companion auto-strike/revival, and death/respawn.
+**Tests:** 69 unit tests total; 12 new tests cover the Dreamreach round-trip, Dream/Tether invariants, anchor mutation, free nearest-target autocast, and sequential Tether autowalk. The existing 20 combat tests still cover attack/cooldown/miss, knockback collision, invulnerability, down/revive, mana and range, bramble opening (including no double-resolve), enemy notice/chase/return, companion auto-strike/revival, and death/respawn.
 
 ---
 
