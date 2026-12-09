@@ -367,7 +367,7 @@ class WorldScene(Scene):
         self.party_message_timer = 3.0
 
     def _try_dream_anchor(self) -> bool:
-        """Queue the dream anchor at Ren's tile or one tile beside him."""
+        """Queue the dream anchor at its tile or one tile beside the player."""
         if not self.dream_active or self.player is None or self.game_map is None:
             return False
         anchor = self.game_map.object_at(
