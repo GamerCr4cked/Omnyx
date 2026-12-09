@@ -108,7 +108,7 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** the platform can load a world it has never seen.
 
-**M4 foundation (2026-12-09):** `game/sdk/conditions.py` provides a world-agnostic, fail-closed condition evaluator for flags, inventory counts, companion moods and quest states. It supports nested `all`/`any`/`not`, literal comparisons and numeric operators. `game/sdk/dialogue.py` adds a presentation-independent dialogue session with conditional lines/choices, label jumps, flag writes, and text-token expansion. Portrait rendering and the in-game dialogue scene remain unfinished.
+**M4 foundation (2026-12-09):** `game/sdk/conditions.py` provides a world-agnostic, fail-closed condition evaluator for flags, inventory counts, companion moods and quest states. It supports nested `all`/`any`/`not`, literal comparisons and numeric operators. `game/sdk/dialogue.py` adds a presentation-independent dialogue session with conditional lines/choices, label jumps, flag writes, and text-token expansion. `game/sdk/quests.py` adds quest availability, step conditions, choice tracking, completion flags, and XP rewards. Portrait rendering and the in-game dialogue/quest journal UI remain unfinished.
 
 - [ ] `world.json` manifest parsing
 - [x] Condition/flag evaluator (generic flags, items, moods, quests; nested all/any/not and fail-closed operators)
