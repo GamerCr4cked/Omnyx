@@ -50,7 +50,7 @@ class WorldToolTests(unittest.TestCase):
         self.assertIn("rope", world.load_items())
         self.assertEqual(world.load_dialogue("greeting")["id"], "greeting")
         self.assertEqual(len(world.load_quests()), 2)
-        self.assertEqual(len(world.load_banter()), 1)
+        self.assertEqual(len(world.load_banter()), 2)
 
     def test_world_map_overlays_are_save_state_specific(self) -> None:
         world = World.open(WORLDS_DIR / "_template")
