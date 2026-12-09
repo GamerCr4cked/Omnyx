@@ -43,7 +43,7 @@ What works today:
 - death fade and respawn at the last safe point
 - a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
 - SDK dialogue flow supports conditional lines and choices, branching labels, flag updates, and text tokens (presentation UI still pending)
-- SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards (journal UI still pending)
+- SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards; dialogue and quest JSON loaders validate world package files (journal UI still pending)
 - Unit tests cover a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, party/mood behavior, condition evaluation, and dialogue branching
 
 ---
