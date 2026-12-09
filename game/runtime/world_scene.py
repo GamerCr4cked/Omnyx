@@ -370,6 +370,12 @@ class WorldScene(Scene):
         self.party_message = "Something pulls at you..."
         self.party_message_timer = 2.0
 
+    def take_tether_hooks(self) -> list[str]:
+        """Return queued story hooks once, for dialogue/stage runtimes to consume."""
+        hooks = list(self.tether_hooks_pending)
+        self.tether_hooks_pending.clear()
+        return hooks
+
     def apply_dream_actions(self) -> None:
         """Apply queued dream actions on waking."""
         if self.player is None or self.game_map is None:
@@ -526,6 +532,9 @@ class WorldScene(Scene):
             f"CAM {self.camera.pixel_x},{self.camera.pixel_y}",
             f"RETURN {len(self.return_stack)}",
             f"HP {self.player.health.hp}/{self.player.health.maximum} MANA {self.player.mana}",
+            f"DREAM {self.player.dream.current}/{self.player.dream.maximum} "
+            f"TETHER {self.player.tether.current}/{self.player.tether.maximum}",
+            f"HOOKS {len(self.tether_hooks_pending)} AUTOWALK {self.autowalk_steps}",
             f"ENEMIES {len(self.combat.enemies)}",
             *self.party.debug_lines(),
         )
