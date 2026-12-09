@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from game.sdk.quests import QuestError, QuestJournal
+from game.sdk.quests import QuestError, QuestJournal, load_quests
+from game.sdk.schema import WorldError
 
 
 class QuestJournalTests(unittest.TestCase):
@@ -87,6 +91,36 @@ class QuestJournalTests(unittest.TestCase):
         self.assertEqual(journal.status("broken"), "active")
         self.assertEqual(self.state["quest_progress"]["broken"]["step"], 0)
         self.assertNotIn("should_not_apply", self.state["flags"])
+
+    def test_quest_file_loader_reads_sorted_definitions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "quests"
+            folder.mkdir()
+            (folder / "zeta.json").write_text(
+                json.dumps({"id": "zeta", "steps": [{"id": "one"}]}),
+                encoding="utf-8",
+            )
+            (folder / "alpha.json").write_text(
+                json.dumps({"id": "alpha", "steps": [{"id": "one"}]}),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                [quest["id"] for quest in load_quests(root)],
+                ["alpha", "zeta"],
+            )
+
+    def test_quest_loader_rejects_mismatched_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "quests"
+            folder.mkdir()
+            (folder / "quest.json").write_text(
+                json.dumps({"id": "other", "steps": [{"id": "one"}]}),
+                encoding="utf-8",
+            )
+            with self.assertRaises(WorldError):
+                load_quests(root)
 
 
 if __name__ == "__main__":
