@@ -1,0 +1,152 @@
+"""Data-driven quest and side-story progression for world packages."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, MutableMapping
+from typing import Any
+
+from .conditions import evaluate
+
+
+class QuestError(ValueError):
+    """A quest definition is malformed or references invalid data."""
+
+
+class QuestJournal:
+    """Tracks quest availability, step progress, choices and rewards.
+
+    The mutable state is save-friendly: statuses live in state['quests'],
+    per-quest step/choice data in state['quest_progress'], and rewards update
+    state['flags'] and state['xp'].
+    """
+
+    def __init__(
+        self,
+        definitions: list[Mapping[str, Any]],
+        state: MutableMapping[str, Any] | None = None,
+    ) -> None:
+        self.state = state if state is not None else {}
+        for key in ("flags", "items", "moods", "quests", "quest_progress"):
+            if not isinstance(self.state.get(key), MutableMapping):
+                self.state[key] = {}
+        if not isinstance(self.state.get("xp", 0), int):
+            raise QuestError("world XP must be an integer")
+
+        self.definitions: dict[str, Mapping[str, Any]] = {}
+        for definition in definitions:
+            if not isinstance(definition, Mapping):
+                raise QuestError("every quest definition must be an object")
+            quest_id = definition.get("id")
+            if not isinstance(quest_id, str) or not quest_id:
+                raise QuestError("quest definition requires a non-empty id")
+            if quest_id in self.definitions:
+                raise QuestError(f"duplicate quest id: {quest_id}")
+            steps = definition.get("steps", [])
+            if not isinstance(steps, list) or not steps:
+                raise QuestError(f"quest '{quest_id}' requires a non-empty steps list")
+            if not all(isinstance(step, Mapping) for step in steps):
+                raise QuestError(f"quest '{quest_id}' steps must be objects")
+            self.definitions[quest_id] = definition
+
+    def available(self, quest_id: str) -> bool:
+        definition = self.definitions.get(quest_id)
+        if definition is None or quest_id in self.state["quests"]:
+            return False
+        unlocks = definition.get("unlocks", {})
+        if not isinstance(unlocks, Mapping):
+            return False
+        arc = self._arc_value()
+        after = unlocks.get("after_arc")
+        before = unlocks.get("before_arc")
+        try:
+            if after is not None and arc <= float(after):
+                return False
+            if before is not None and arc >= float(before):
+                return False
+        except (TypeError, ValueError):
+            return False
+        return evaluate(
+            definition.get("requires"),
+            flags=self.state["flags"],
+            items=self.state["items"],
+            moods=self.state["moods"],
+            quests=self.state["quests"],
+        )
+
+    def available_quests(self) -> list[str]:
+        return [
+            quest_id for quest_id in self.definitions
+            if self.available(quest_id)
+        ]
+
+    def start(self, quest_id: str) -> bool:
+        if not self.available(quest_id):
+            return False
+        self.state["quests"][quest_id] = "active"
+        self.state["quest_progress"][quest_id] = {"step": 0, "choices": []}
+        return True
+
+    def status(self, quest_id: str) -> str:
+        return str(self.state["quests"].get(quest_id, "locked"))
+
+    def current_step(self, quest_id: str) -> Mapping[str, Any] | None:
+        if self.status(quest_id) != "active":
+            return None
+        definition = self.definitions.get(quest_id)
+        progress = self.state["quest_progress"].get(quest_id)
+        if definition is None or not isinstance(progress, Mapping):
+            return None
+        index = int(progress.get("step", 0))
+        steps = definition["steps"]
+        if not 0 <= index < len(steps):
+            return None
+        step = steps[index]
+        if not evaluate(
+            step.get("condition"),
+            flags=self.state["flags"],
+            items=self.state["items"],
+            moods=self.state["moods"],
+            quests=self.state["quests"],
+        ):
+            return None
+        return step
+
+    def complete_step(self, quest_id: str, choice: str | None = None) -> bool:
+        step = self.current_step(quest_id)
+        if step is None:
+            return False
+        choices = step.get("choices", [])
+        if not isinstance(choices, list):
+            raise QuestError(f"quest '{quest_id}' step choices must be a list")
+        if choices:
+            if choice is None or choice not in choices:
+                return False
+        elif choice is not None:
+            return False
+
+        progress = self.state["quest_progress"][quest_id]
+        if choice is not None:
+            progress["choices"].append(choice)
+        progress["step"] += 1
+
+        definition = self.definitions[quest_id]
+        if progress["step"] >= len(definition["steps"]):
+            self.state["quests"][quest_id] = "done"
+            reward = definition.get("reward", {})
+            if not isinstance(reward, Mapping):
+                raise QuestError(f"quest '{quest_id}' reward must be an object")
+            flags = reward.get("flags", {})
+            if not isinstance(flags, Mapping):
+                raise QuestError(f"quest '{quest_id}' reward flags must be an object")
+            self.state["flags"].update(flags)
+            xp = reward.get("xp", 0)
+            if not isinstance(xp, int) or xp < 0:
+                raise QuestError(f"quest '{quest_id}' reward XP must be a non-negative integer")
+            self.state["xp"] += xp
+        return True
+
+    def _arc_value(self) -> float:
+        try:
+            return float(self.state["flags"].get("arc", 0))
+        except (TypeError, ValueError):
+            return 0.0
