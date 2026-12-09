@@ -122,6 +122,16 @@ class QuestJournalTests(unittest.TestCase):
             with self.assertRaises(WorldError):
                 load_quests(root)
 
+    def test_invalid_step_and_reward_definitions_are_rejected_early(self) -> None:
+        with self.assertRaisesRegex(QuestError, "step without a valid id"):
+            QuestJournal([{"id": "bad_step", "steps": [{"text": "Missing id"}]}])
+        with self.assertRaisesRegex(QuestError, "reward XP"):
+            QuestJournal([{"id": "bad_reward", "steps": [{"id": "one"}],
+                           "reward": {"xp": -1}}])
+        with self.assertRaisesRegex(QuestError, "duplicate step id"):
+            QuestJournal([{"id": "duplicate", "steps": [
+                {"id": "same"}, {"id": "same"}]}])
+
 
 if __name__ == "__main__":
     unittest.main()
