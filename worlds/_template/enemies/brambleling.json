@@ -1,0 +1,14 @@
+{
+  "id": "brambleling",
+  "name": "Brambleling",
+  "sprite": "brambleling.png",
+  "health": 7,
+  "damage": 3,
+  "speed": 0.45,
+  "aggro": 4,
+  "range": 1,
+  "windup": 0.28,
+  "recover": 0.55,
+  "leash": 8,
+  "xp": 3
+}

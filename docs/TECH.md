@@ -93,14 +93,15 @@ Omnyx/
       grid.py              tile math, collision
       actors/
         actor.py           shared tile placement, stepping, drawing
-        player.py
-        companion.py       wander, follow, instinct state machine, moods
-        enemy.py           (M3)
+        player.py          movement, HP/mana, attack/cast animation
+        companion.py       wander, follow, instinct state machine, moods, combat
+        enemy.py           enemy state machine, windup, health bar
       party.py             current cast, join/stay/talk, mood state
       pathfind.py          BFS path to a tile or object
       instincts.py         tag matching and object resolution
-      combat/              (M3)
-      magic/               (M3)
+      combat/
+        health.py          HP, invulnerability, downed and revival
+        combat.py          damage, knockback, hitstop, spells, auto-combat
       ui/                  (M4)
       transitions.py
       save.py              (M5)
@@ -110,6 +111,8 @@ Omnyx/
       manifest.py          world.json parsing
       schema.py            dataclasses + defaults
       characters.py        character sheets + mood definitions
+      enemies.py           enemy definition loading
+      spells.py            spell definition loading
       validate.py          the contract from CONTENT.md
       loader.py            world -> runtime objects
       conditions.py        flag expression evaluator
@@ -134,6 +137,7 @@ Omnyx/
     test_maps.py            manifest, layers, doors, bad input
     test_movement.py        stepping, bump, repeat, door round-trip
     test_party.py           companions, instincts, moods, join/stay
+    test_combat.py          enemies, damage, spells, death/respawn
     test_runtime_isolation.py
     test_save.py            (M5)
     test_conditions.py      (M4)
@@ -164,14 +168,15 @@ Omnyx/
 poll input
   |
 update world state (fixed 1/60 step, repeat if behind)
-  |  player movement -> party commands -> companions -> instincts -> actors -> combat -> triggers
+  |  player input + movement -> party commands -> companions -> combat -> camera -> triggers
   |
 render (uncapped within vsync)
 ```
 
 - Fixed accumulation loop with a max of 5 catch-up steps to avoid spiral-of-death.
 - Movement, AI and combat all tick at 60 Hz; animations interpolate.
-- Input is edge-triggered where it matters (`Enter`, attack) and held-state where it does not (movement).
+- Input is edge-triggered where it matters (`E`, attack, cast) and held-state where it does not (movement).
+- Hitstop freezes movement, AI and combat for 60 ms after a hit; the effects layer (floaters, bolts, shake) keeps ticking.
 
 ---
 

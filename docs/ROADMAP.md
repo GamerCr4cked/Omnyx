@@ -81,18 +81,24 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** fights are short, readable, and fun.
 
-- [ ] Player attack + cast, facing-based, cooldown
-- [ ] Enemy base with `idle → alert → chase → attack → recover`
-- [ ] Companion auto-combat per stance
-- [ ] Health, damage, knockback, invulnerability, hitstop
-- [ ] Downed state and revival
-- [ ] Mana and spell system with `opens` tags
-- [ ] First three enemies + one boss archetype
+- [x] Player attack + cast, facing-based, cooldown
+- [x] Enemy base with `idle → alert → chase → attack → recover`
+- [x] Companion auto-combat per stance
+- [x] Health, damage, knockback, invulnerability, hitstop
+- [x] Downed state and revival
+- [x] Mana and spell system with `opens` tags
+- [x] First three enemies + one boss archetype
 - [ ] Dream resource, pending-change queue, and one working anchor
 - [ ] Tether resource and the graded loss-of-control hooks
-- [ ] Death → respawn at safe point
+- [x] Death → respawn at safe point
 
 **Done when:** a wolf pack can kill you, and you can kill it back.
+
+**Built — slice 1 (2026-12-09):** `game/runtime/combat/{health,combat}.py` and `game/runtime/actors/enemy.py`. Ren has 20 HP and 10 mana, a 3-damage staff strike on `J`/`Z` (300 ms), and Emberlight on `K`/`X` (4 damage, 2 mana, range 2, 0.75 s, opens `bramble`/`dark`). Four enemy archetypes — wolf, wisp, brambleling, and the Bramble Warden boss — live in `_template/enemies`; six are placed in the village. Enemies wind up, telegraph, chase with BFS, leash home, and drop damage numbers and hitstop on contact. Companions auto-strike by stance, go down at 0 HP, and revive after 8 seconds or when the fight ends. Death fades to the last door and restores HP and mana. `tools/make_art.py` generates four enemy sheets and a bramble tile; `tools/make_test_world.py` generates the enemy placements and `spells_start`.
+
+**Known cuts:** Dream and Tether are the next M3 slice. No XP, no sound, no ranged enemies; damage numbers and shake are always on. Spells are cast-only from the HUD — no spell switching menu yet. HUD does not auto-hide. Mana does not regenerate, and companion HP is restored on map entry; both wait for the rest/saving systems.
+
+**Tests:** 57 unit tests total; 20 new combat tests cover attack/cooldown/miss, knockback collision, invulnerability, down/revive, mana and range, bramble opening (including no double-resolve), enemy notice/chase/return, companion auto-strike/revival, and death/respawn.
 
 ---
 
@@ -276,7 +282,7 @@ This keeps the first release a single-player `.exe` that cannot be broken by a s
 M0  Scaffold            [x] done 2026-12-08
 M1  Runtime core        [x] done 2026-12-08
 M2  Party               [x] done 2026-12-09
-M3  Combat              [ ]
+M3  Combat              [~] slice 1 done 2026-12-09
 M4  SDK                 [ ]
 M5  Hub + save          [ ]
 M6  Arc 1               [ ]

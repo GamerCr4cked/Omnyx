@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M1):** manifest loading, maps, palettes, layers, collision, `spawn` and `door` objects are live. Dialogue, quests, NPCs, triggers, overlays, dream maps and Stage sets are specified but not implemented yet; they arrive with M4. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+**Implementation status (M3):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. Dialogue, quests, NPCs, triggers, overlays, dream maps and Stage sets are specified but not implemented yet; they arrive with M4. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
 
 ---
 
@@ -14,6 +14,7 @@ Anything written here must work for a world that is not Exile.
 worlds/exile/
   world.json              manifest
   characters/             one JSON per character
+  enemies/                one JSON per hostile archetype
   maps/                   one JSON per map
   dialogue/               one JSON per conversation
   quests/                 one JSON per quest or side story
@@ -49,10 +50,13 @@ Drop the folder into `worlds/` and the hub lists it. No registration step, no bu
   "characters": ["ren", "fen", "mira", "ysolde", "bram"],
   "playable": "ren",
   "party_start": [],
+  "spells_start": ["emberlight"],
   "asset_pack": "default",
   "player_sprite": "ren.png"
 }
 ```
+
+`spells_start` lists the spell ids Ren knows at the start. Each must exist in `spells/`.
 
 `asset_pack` lets a world reuse the engine's built-in placeholder art (`default`) instead of shipping its own. `player_sprite` is resolved inside the world first, then the default pack; it must be a 3-column × 4-row sheet of 32×32 frames in the order down, left, right, up.
 
@@ -122,6 +126,7 @@ Drop the folder into `worlds/` and the hub lists it. No registration step, no bu
 | `npc` | a character placed on the map with dialogue |
 | `trigger` | fires a script/flag on step |
 | `spawn` | named respawn/teleport target |
+| `enemy` | a hostile archetype placed on the map (`"enemy": "wolf"`) |
 | `breakable` | destroyed by Bram's instinct |
 | `climbable` | climbed by Mira's instinct |
 | `false_wall` | revealed by Ysolde's instinct |
@@ -176,7 +181,7 @@ Worlds may add custom `data` to any object; the runtime passes it through untouc
   "age": 37,
   "portrait": "assets/bram_portrait.png",
   "sprite": "assets/bram_sheet.png",
-  "stats": { "hp": 140, "atk": 18, "def": 12, "spd": 3 },
+  "health": 14,
   "ai": {
     "follow_distance": 3,
     "stance": "vanguard",
@@ -193,7 +198,7 @@ Worlds may add custom `data` to any object; the runtime passes it through untouc
 }
 ```
 
-The runtime reads `ai` and `instinct` as generic behaviours. It does not know that Bram is a swordsman — `stance: vanguard` and `instinct.type: force` are what matter.
+The runtime reads `ai` and `instinct` as generic behaviours. It does not know that Bram is a swordsman — `stance: vanguard` and `instinct.type: force` are what matter. `health` is the companion's combat pool and defaults to 10.
 
 **Moods** (`trust`, `warmth`, `tension`) are simple integers with optional `min`/`max` overrides. They affect runtime behaviour:
 - `trust < 3` → companion refuses to join when asked
@@ -298,22 +303,49 @@ This is how the world is allowed to visibly heal, burn, or rebuild without doubl
 
 ---
 
-## 8. Spells and items
+## 8. Spells, enemies and items
+
+Spells live in `spells/` and are listed for Ren in `world.json` under `spells_start`.
 
 ```json
 {
   "id": "emberlight",
   "name": "Emberlight",
-  "school": "fire",
-  "mana": 6,
-  "cooldown": 350,
-  "damage": 8,
-  "range": 3,
-  "projectile": { "speed": 8, "sprite": "fx/ember" },
+  "element": "fire",
+  "mana": 2,
+  "cooldown": 0.75,
+  "damage": 4,
+  "range": 2,
+  "projectile": true,
   "opens": ["bramble", "dark"],
   "description": "A small flame. Burns away what has grown over the road."
 }
 ```
+
+- `cooldown` is in seconds. `range` is in tiles.
+- `opens` is a list of map tags. A spell stops on the first object whose `tag` or `tags` intersect that list, then applies the object's mutation.
+- `projectile` currently draws a travelling bolt; it does not change hit resolution.
+
+Enemies live in `enemies/`, one file per archetype. A map places them with `{"type": "enemy", "enemy": "wolf", "x": 20, "y": 14}`.
+
+```json
+{
+  "id": "wolf",
+  "name": "Wolf",
+  "sprite": "wolf.png",
+  "health": 8,
+  "damage": 2,
+  "speed": 0.34,
+  "aggro": 5,
+  "range": 1,
+  "windup": 0.22,
+  "recover": 0.5,
+  "leash": 10,
+  "xp": 2
+}
+```
+
+`speed` is seconds between tiles, `aggro` and `leash` are tiles, `windup` and `recover` are seconds. `xp` is carried for the progression pass but not yet awarded. Bosses are ordinary enemies with `"tags": ["boss"]`.
 
 Items follow the same pattern: id, name, stack size, use effect, description. Key items are non-consumable and flag-gated.
 
@@ -422,7 +454,10 @@ All placeholder art is **generated**, not drawn by hand, by `tools/make_art.py`.
 - doors with no return door
 - dialogue `goto` targets that do not exist
 - quests whose `requires` include a main-story flag exclusively
-- spells that grant both damage and no `opens` (a spell must do one or the other)
+- spells that grant damage but open nothing (a spell must be a weapon *and* a key)
+- spells or enemies with numbers outside their declared ranges
+- `spells_start` ids with no matching `spells/<id>.json`
+- enemy placements that reference an unknown enemy id
 - maps with mismatched layer sizes
 - characters with an `instinct.type` the runtime does not implement
 

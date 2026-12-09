@@ -228,6 +228,30 @@ def t_bush() -> Image.Image:
     return img
 
 
+def t_bramble() -> Image.Image:
+    """A thorny mass that only a spell or a strong arm can clear."""
+    img = new_tile()
+    d = ImageDraw.Draw(img)
+    d.ellipse([2, 24, 30, 31], fill=solid("ink", 70))
+    d.ellipse([3, 11, 29, 30], fill=shade("moss", "ink", 0.25))
+    d.ellipse([6, 13, 26, 28], fill=shade("moss", "fern", 0.25))
+    rng = random.Random("bramble")
+    for _ in range(26):
+        x, y = rng.randrange(5, 27), rng.randrange(10, 28)
+        if (x - 16) ** 2 + (y - 19) ** 2 < 95:
+            d.point((x, y), fill=shade("fern", "leaf", 0.5))
+    for x1, y1, x2, y2 in (
+        (6, 18, 2, 13), (11, 12, 8, 6), (19, 11, 22, 5),
+        (25, 17, 30, 12), (27, 24, 31, 22), (8, 26, 3, 28),
+    ):
+        d.line([(x1, y1), (x2, y2)], fill=shade("bark", "bone", 0.35))
+        d.point((x2, y2), fill=shade("bark", "bone", 0.55))
+    for x, y in ((11, 21), (20, 18), (16, 25)):
+        d.rectangle([x, y, x + 1, y + 1], fill=solid("blood"))
+        d.point((x, y), fill=solid("rose"))
+    return img
+
+
 def t_rock() -> Image.Image:
     img = new_tile()
     d = ImageDraw.Draw(img)
@@ -517,6 +541,7 @@ TILES = (
     ("water", t_water),
     ("tree", t_tree),
     ("bush", t_bush),
+    ("bramble", t_bramble),
     ("rock", t_rock),
     ("flower", t_flower),
     ("fence_h", t_fence_h),
@@ -851,6 +876,187 @@ ICONS = (
 )
 
 
+# ---------------------------------------------------------------- enemies -----
+
+def _shadow(d: ImageDraw.ImageDraw, y: int = 27) -> None:
+    d.ellipse([8, y, 24, y + 4], fill=solid("ink", 70))
+
+
+def _wolf_down(d, frame: int, body: str, dark: str, light: str, eye: str) -> None:
+    _shadow(d)
+    bob = 1 if frame != 0 else 0
+    # Tail behind the body.
+    d.polygon([(14, 8 + bob), (18, 2 + bob), (20, 9 + bob)], fill=solid(dark))
+    d.polygon([(15, 8 + bob), (18, 4 + bob), (19, 9 + bob)], fill=solid(body))
+    # Body and haunches.
+    d.ellipse([9, 9 + bob, 23, 25 + bob], fill=solid(body))
+    d.ellipse([10, 14 + bob, 22, 25 + bob], fill=shade(body, dark, 0.15))
+    # Head.
+    d.ellipse([10, 17 + bob, 22, 28 + bob], fill=solid(body))
+    d.polygon([(10, 18 + bob), (11, 12 + bob), (15, 18 + bob)], fill=solid(dark))
+    d.polygon([(17, 18 + bob), (21, 12 + bob), (22, 18 + bob)], fill=solid(dark))
+    d.point((12, 16 + bob), fill=solid(light))
+    d.point((20, 16 + bob), fill=solid(light))
+    # Muzzle and eyes.
+    _rect(d, 14, 23 + bob, 4, 2, solid(light))
+    d.point((13, 21 + bob), fill=solid(eye))
+    d.point((18, 21 + bob), fill=solid(eye))
+    d.point((13, 22 + bob), fill=solid("ink"))
+    d.point((18, 22 + bob), fill=solid("ink"))
+    # Legs: alternate the stride.
+    left = 10 if frame == 1 else 11
+    right = 18 if frame == 2 else 19
+    _rect(d, left, 25, 3, 5, solid(dark))
+    _rect(d, right, 25, 3, 5, solid(dark))
+
+
+def _wolf_up(d, frame: int, body: str, dark: str, light: str, eye: str) -> None:
+    _shadow(d)
+    bob = 1 if frame != 0 else 0
+    d.ellipse([9, 8 + bob, 23, 24 + bob], fill=solid(body))
+    d.ellipse([10, 13 + bob, 22, 25 + bob], fill=shade(body, dark, 0.2))
+    d.polygon([(11, 9 + bob), (12, 4 + bob), (16, 9 + bob)], fill=solid(dark))
+    d.polygon([(17, 9 + bob), (20, 4 + bob), (21, 9 + bob)], fill=solid(dark))
+    # Tail hanging down the back.
+    d.polygon([(15, 22 + bob), (18, 29), (20, 23 + bob)], fill=solid(dark))
+    left = 10 if frame == 1 else 11
+    right = 18 if frame == 2 else 19
+    _rect(d, left, 25, 3, 5, solid(dark))
+    _rect(d, right, 25, 3, 5, solid(dark))
+
+
+def _wolf_side(d, frame: int, body: str, dark: str, light: str, eye: str) -> None:
+    _shadow(d)
+    bob = 1 if frame != 0 else 0
+    # Tail right.
+    d.polygon([(24, 12 + bob), (30, 8 + bob), (26, 17 + bob)], fill=solid(dark))
+    # Body.
+    d.ellipse([7, 10 + bob, 26, 23 + bob], fill=solid(body))
+    d.ellipse([9, 15 + bob, 24, 23 + bob], fill=shade(body, dark, 0.12))
+    # Head left.
+    d.ellipse([3, 10 + bob, 13, 21 + bob], fill=solid(body))
+    d.polygon([(5, 12 + bob), (6, 6 + bob), (10, 12 + bob)], fill=solid(dark))
+    _rect(d, 2, 16 + bob, 4, 2, solid(light))
+    d.point((6, 14 + bob), fill=solid(eye))
+    d.point((7, 14 + bob), fill=solid("ink"))
+    # Legs.
+    front = 8 if frame == 1 else 9
+    back = 20 if frame == 2 else 19
+    _rect(d, front, 21, 3, 8, solid(dark))
+    _rect(d, back, 21, 3, 8, solid(dark))
+    _rect(d, back + 1, 27, 4, 2, shade(dark, "ink", 0.3))
+    _rect(d, front, 27, 4, 2, shade(dark, "ink", 0.3))
+
+
+def _wisp(d, frame: int, direction: str, body: str, dark: str, light: str, eye: str) -> None:
+    bob = (0, -2, -1)[frame]
+    d.ellipse([11, 26, 21, 30], fill=solid("ink", 55))
+    # Trail.
+    for index in range(3):
+        y = 20 + index * 3 + bob
+        width = 3 - index
+        d.ellipse([16 - width, y, 16 + width, y + 3], fill=shade(body, dark, 0.2 + index * 0.2))
+    # Body.
+    d.ellipse([9, 7 + bob, 23, 22 + bob], fill=shade(body, dark, 0.15))
+    d.ellipse([11, 9 + bob, 21, 20 + bob], fill=solid(body))
+    d.ellipse([13, 11 + bob, 19, 18 + bob], fill=solid(light))
+    # Face.
+    dx = -1 if direction == "left" else (1 if direction == "right" else 0)
+    d.point((14 + dx, 14 + bob), fill=solid(eye))
+    d.point((17 + dx, 14 + bob), fill=solid(eye))
+    d.point((14 + dx, 15 + bob), fill=solid("ink"))
+    d.point((17 + dx, 15 + bob), fill=solid("ink"))
+    if frame == 1:
+        d.point((7, 10 + bob), fill=solid(light))
+    elif frame == 2:
+        d.point((24, 12 + bob), fill=solid(light))
+
+
+def _brambleling(d, frame: int, direction: str, body: str, dark: str, light: str, eye: str) -> None:
+    _shadow(d)
+    bob = 1 if frame != 0 else 0
+    # Root mound.
+    d.ellipse([5, 16 + bob, 27, 30 + bob], fill=shade(dark, "ink", 0.2))
+    d.ellipse([7, 13 + bob, 25, 28 + bob], fill=solid(dark))
+    d.ellipse([9, 15 + bob, 23, 26 + bob], fill=solid(body))
+    # Leaf spikes.
+    for x, y, tx, ty in ((8, 16, 3, 9), (13, 13, 11, 5), (20, 13, 23, 4), (24, 17, 29, 10)):
+        d.polygon([(x, y + bob), (tx, ty + bob), (x + 3, y + 3 + bob)], fill=solid(light))
+    # Face (always toward the viewer; plants are not subtle).
+    d.point((13, 20 + bob), fill=solid(eye))
+    d.point((17, 20 + bob), fill=solid(eye))
+    d.point((13, 21 + bob), fill=solid("ink"))
+    d.point((17, 21 + bob), fill=solid("ink"))
+    d.line([(14, 24 + bob), (18, 24 + bob)], fill=solid("ink"))
+    # Little arms.
+    d.line([(9, 22 + bob), (6, 24 + bob)], fill=solid(dark))
+    d.line([(22, 22 + bob), (25, 24 + bob)], fill=solid(dark))
+
+
+def _warden(d, frame: int, direction: str, body: str, dark: str, light: str, eye: str) -> None:
+    _shadow(d, 27)
+    bob = 1 if frame != 0 else 0
+    # Legs.
+    _rect(d, 10, 23, 4, 8, solid(dark))
+    _rect(d, 18, 23, 4, 8, solid(dark))
+    # Torso.
+    d.polygon([(8, 24 + bob), (9, 10 + bob), (23, 10 + bob), (24, 24 + bob)], fill=solid(dark))
+    d.polygon([(10, 22 + bob), (11, 12 + bob), (21, 12 + bob), (22, 22 + bob)], fill=solid(body))
+    # Shoulders and arms.
+    d.ellipse([4, 10 + bob, 12, 18 + bob], fill=solid(dark))
+    d.ellipse([20, 10 + bob, 28, 18 + bob], fill=solid(dark))
+    d.line([(6, 16 + bob), (5, 25 + bob)], fill=solid(body))
+    d.line([(26, 16 + bob), (27, 25 + bob)], fill=solid(body))
+    # Horns.
+    d.polygon([(10, 10 + bob), (7, 3 + bob), (13, 8 + bob)], fill=solid(light))
+    d.polygon([(19, 8 + bob), (25, 3 + bob), (22, 10 + bob)], fill=solid(light))
+    if direction != "up":
+        dx = -1 if direction == "left" else (1 if direction == "right" else 0)
+        d.rectangle([13 + dx, 15 + bob, 15 + dx, 17 + bob], fill=solid(eye))
+        d.rectangle([17 + dx, 15 + bob, 19 + dx, 17 + bob], fill=solid(eye))
+        d.point((14 + dx, 15 + bob), fill=solid("bone"))
+        d.point((18 + dx, 15 + bob), fill=solid("bone"))
+    # Vine cracks.
+    d.line([(12, 19 + bob), (14, 21 + bob), (12, 23 + bob)], fill=shade(body, "ink", 0.35))
+
+
+ENEMY_LOOKS: dict[str, tuple[str, str, str, str]] = {
+    "wolf": ("stone", "slate", "mist", "ember"),
+    "wisp": ("sea", "night", "ice", "bone"),
+    "brambleling": ("moss", "fern", "leaf", "rose"),
+    "warden": ("slate", "stone", "bark", "flame"),
+}
+
+ENEMY_PAINTERS = {
+    "wolf": {
+        "down": _wolf_down, "up": _wolf_up,
+        "left": _wolf_side, "right": _wolf_side,
+    },
+    "wisp": _wisp,
+    "brambleling": _brambleling,
+    "warden": _warden,
+}
+
+
+def make_enemy_sheet(kind: str) -> Image.Image:
+    body, dark, light, eye = ENEMY_LOOKS[kind]
+    sheet = Image.new("RGBA", (TILE * 3, TILE * 4), (0, 0, 0, 0))
+    order = ("down", "left", "right", "up")
+    for row, direction in enumerate(order):
+        for frame in range(3):
+            img = new_tile()
+            d = ImageDraw.Draw(img)
+            painter = ENEMY_PAINTERS[kind]
+            if isinstance(painter, dict):
+                painter[direction](d, frame, body, dark, light, eye)
+                if direction == "right":
+                    img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            else:
+                painter(d, frame, direction, body, dark, light, eye)
+            sheet.paste(img, (frame * TILE, row * TILE))
+    return sheet
+
+
 # ------------------------------------------------------------------ build ----
 
 def main() -> int:
@@ -877,6 +1083,9 @@ def main() -> int:
     for name, look in LOOKS.items():
         make_character_sheet(look).save(OUT_DIR / f"{name}.png")
 
+    for kind in ENEMY_LOOKS:
+        make_enemy_sheet(kind).save(OUT_DIR / f"{kind}.png")
+
     sheet_meta = {
         "frame": [TILE, TILE],
         "columns": 3,
@@ -885,6 +1094,10 @@ def main() -> int:
     }
     for name in LOOKS:
         (OUT_DIR / f"{name}.json").write_text(
+            json.dumps(sheet_meta, indent=2) + "\n", encoding="utf-8"
+        )
+    for kind in ENEMY_LOOKS:
+        (OUT_DIR / f"{kind}.json").write_text(
             json.dumps(sheet_meta, indent=2) + "\n", encoding="utf-8"
         )
 
@@ -905,6 +1118,7 @@ def main() -> int:
 
     print(f"atlas: {len(TILES)} tiles, {COLUMNS}x{rows} grid -> {OUT_DIR / 'atlas.png'}")
     print(f"chars: {len(LOOKS)} sheets -> {', '.join(LOOKS)}")
+    print(f"enemies: {len(ENEMY_LOOKS)} sheets -> {', '.join(ENEMY_LOOKS)}")
     print(f"icons: {len(ICONS)} instinct icons -> {OUT_DIR / 'icons.png'}")
     return 0
 

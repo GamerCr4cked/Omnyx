@@ -1,0 +1,17 @@
+{
+  "id": "warden",
+  "name": "Bramble Warden",
+  "sprite": "warden.png",
+  "health": 26,
+  "damage": 4,
+  "speed": 0.55,
+  "aggro": 6,
+  "range": 1,
+  "windup": 0.35,
+  "recover": 0.7,
+  "leash": 12,
+  "xp": 10,
+  "tags": [
+    "boss"
+  ]
+}

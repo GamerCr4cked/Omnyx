@@ -17,9 +17,11 @@ import random
 import pygame
 
 from ...core.assets import IconSet, SpriteSheet
+from ...core.palette import rgb
 from ...sdk.characters import DEFAULT_MOODS, MOOD_MAX, MOOD_MIN
 from ...sdk.schema import CharacterDef, MapObject
-from ..grid import TILE
+from ..combat.health import Health
+from ..grid import DIRECTIONS, TILE
 from ..instincts import find_target, object_distance
 from ..map_loader import GameMap
 from ..pathfind import path_to_object, path_to_tile
@@ -31,6 +33,7 @@ HOP_HEIGHT = 4
 INSTINCT_RETRY = 1.2
 WANDER_RADIUS = 2
 WANDER_PAUSE = (2.2, 5.0)
+STRIKE_TIME = 0.16
 
 # Mood thresholds that affect behaviour
 MOOD_JOIN_TRUST = 3       # minimum trust to accept joining
@@ -44,7 +47,7 @@ class Companion(GridActor):
         "home_x", "home_y", "wander_timer", "_rng",
         "state", "path", "path_target",
         "instinct_target", "action_timer", "hop", "retry_timer",
-        "moods", "talk_timer",
+        "moods", "talk_timer", "health", "strike_timer", "strike_dir",
     )
 
     def __init__(
@@ -72,6 +75,9 @@ class Companion(GridActor):
         self.hop = 0
         self.retry_timer = 0.0
         self.talk_timer = 0.0
+        self.health = Health(definition.health)
+        self.strike_timer = 0.0
+        self.strike_dir = facing
         # Current mood values, initialised from definition defaults
         self.moods: dict[str, int] = {
             name: definition.moods.get(name, (5, MOOD_MIN, MOOD_MAX))[0]
@@ -137,6 +143,12 @@ class Companion(GridActor):
         self.hop = 0
         self.state = "follow" if self.joined else "idle"
 
+    # -- combat ---------------------------------------------------------------
+    def start_strike(self, direction: str) -> None:
+        self.facing = direction
+        self.strike_timer = STRIKE_TIME
+        self.strike_dir = direction
+
     # -- update ---------------------------------------------------------------
     def update(
         self,
@@ -154,6 +166,17 @@ class Companion(GridActor):
             self.retry_timer = max(0.0, self.retry_timer - dt)
         if self.talk_timer > 0.0:
             self.talk_timer = max(0.0, self.talk_timer - dt)
+        if self.strike_timer > 0.0:
+            self.strike_timer = max(0.0, self.strike_timer - dt)
+
+        self.health.tick(dt)
+        if self.health.downed:
+            self.state = "downed"
+            self.path.clear()
+            self.path_target = None
+            self.instinct_target = None
+            self.hop = 0
+            return
 
         self.advance(dt)
         if self.stepping:
@@ -341,7 +364,24 @@ class Companion(GridActor):
         frame = self.sheet.frame(column, row)
         x = self.pixel_x - cam_x
         y = self.pixel_y - cam_y - self.hop
+
+        if self.strike_timer > 0.0:
+            dx, dy = DIRECTIONS[self.strike_dir]
+            push = int(2 * self.strike_timer / STRIKE_TIME)
+            x += dx * push
+            y += dy * push
+
+        if self.health.downed:
+            frame = frame.copy()
+            frame.set_alpha(120)
+            y += 8
         canvas.blit(frame, (x, y))
+
+        if self.health.downed:
+            cx, cy = x + TILE // 2, y - 4
+            pygame.draw.line(canvas, rgb("rose"), (cx - 3, cy - 3), (cx + 3, cy + 3), 2)
+            pygame.draw.line(canvas, rgb("rose"), (cx + 3, cy - 3), (cx - 3, cy + 3), 2)
+            return
 
         if self.joined and self.state in ("instinct", "acting"):
             icon = self.icons.get(self.definition.instinct)

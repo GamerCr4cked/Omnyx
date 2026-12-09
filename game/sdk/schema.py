@@ -89,7 +89,44 @@ class CharacterDef:
     instinct: str
     instinct_range: int
     instinct_tags: tuple[str, ...]
+    health: int = 10
     moods: dict[str, tuple[int, int, int]] = field(default_factory=dict)  # name -> (default, min, max)
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class EnemyDef:
+    """One hostile archetype: numbers only, no world-specific behaviour."""
+
+    id: str
+    name: str
+    sprite: str
+    health: int
+    damage: int
+    speed: float
+    aggro: int
+    attack_range: int
+    windup: float
+    recover: float
+    leash: int
+    xp: int = 0
+    tags: tuple[str, ...] = ()
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SpellDef:
+    """A spell's combat effect and the map tags it can open."""
+
+    id: str
+    name: str
+    damage: int
+    reach: int
+    element: str
+    mana: int
+    cooldown: float
+    opens: tuple[str, ...] = ()
+    projectile: bool = False
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -113,6 +150,7 @@ class WorldManifest:
     characters: tuple[str, ...] = ()
     playable: str = ""
     party_start: tuple[str, ...] = ()
+    spells_start: tuple[str, ...] = ()
     asset_pack: str = "default"
     player_sprite: str = "ren.png"
     raw: dict[str, Any] = field(default_factory=dict)

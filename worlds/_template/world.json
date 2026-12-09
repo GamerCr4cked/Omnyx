@@ -20,6 +20,9 @@
   ],
   "playable": "ren",
   "party_start": [],
+  "spells_start": [
+    "emberlight"
+  ],
   "asset_pack": "default",
   "player_sprite": "ren.png"
 }

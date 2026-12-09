@@ -82,6 +82,10 @@ def load_character(path: Path) -> CharacterDef:
 
     sprite = str(raw.get("sprite", f"{character_id}.png"))
 
+    health = raw.get("health", 10)
+    if not isinstance(health, int) or not 1 <= health <= 999:
+        raise WorldError(f"characters/{path.name}: health must be 1..999")
+
     ai = raw.get("ai", {})
     if not isinstance(ai, dict):
         raise WorldError(f"characters/{path.name}: 'ai' must be an object")
@@ -159,6 +163,7 @@ def load_character(path: Path) -> CharacterDef:
         instinct=instinct_type,
         instinct_range=instinct_range,
         instinct_tags=tuple(tags),
+        health=health,
         moods=moods,
         raw=raw,
     )

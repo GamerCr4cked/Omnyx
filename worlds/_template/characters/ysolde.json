@@ -2,6 +2,7 @@
   "id": "ysolde",
   "name": "Ysolde",
   "sprite": "ysolde.png",
+  "health": 9,
   "ai": {
     "follow_distance": 1,
     "stance": "support"

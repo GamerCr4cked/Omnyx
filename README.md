@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M2 complete — the party. Four companions live on the map, follow independently, earn trust through conversation, and use their instincts on the world. Exile content has not started.
+**Phase:** M3 in progress — combat and magic, slice 1. Ren can fight with a staff strike or Emberlight, four enemy archetypes patrol the test village, companions auto-attack and can be downed, and death returns you to the last safe point. Exile content has not started.
 
 | | |
 |---|---|
@@ -34,8 +34,13 @@ What works today:
 - mood meters — trust, warmth, tension — that gate joining and instincts
 - `E` to talk, ask to join, or ask to stay; `Q` to hold the party
 - five instincts (climb, scent, illusion, force, magic) that mutate map objects
-- a generated placeholder atlas and a test village + cottage (`worlds/_template`)
-- 37 unit tests, including a scripted door round-trip and the party/mood suite
+- real-time grid combat: `J`/`Z` staff strike, `K`/`X` cast Emberlight
+- four enemy archetypes with chase, windup, leash and health bars, including a boss
+- companion auto-combat by stance, downed states, and revival
+- mana, spell `opens` tags (Emberlight burns brambles), hitstop, shake and damage numbers
+- death fade and respawn at the last safe point
+- a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
+- 57 unit tests, including combat, a scripted door round-trip, and the party/mood suite
 
 ---
 
@@ -72,7 +77,7 @@ python tools\make_test_world.py
 python main.py
 ```
 
-Walk out of the cottage and around the village. Arrows or WASD; no mouse. `E` talks to a companion, asks them to join, or asks them to stay; `Q` holds the party in place.
+Walk out of the cottage and around the village. Arrows or WASD; no mouse. `E` talks to a companion, asks them to join, or asks them to stay; `Q` holds the party in place; `J` strikes with the staff; `K` casts Emberlight. The village has wolves, a wisp, a brambleling and a boss in the north grove.
 
 Run the tests:
 

@@ -1,0 +1,14 @@
+{
+  "id": "emberlight",
+  "name": "Emberlight",
+  "damage": 4,
+  "range": 2,
+  "element": "fire",
+  "mana": 2,
+  "cooldown": 0.75,
+  "opens": [
+    "bramble",
+    "dark"
+  ],
+  "projectile": true
+}

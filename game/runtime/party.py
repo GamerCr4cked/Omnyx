@@ -129,7 +129,13 @@ class Party:
         return sheet
 
     # -- frame ----------------------------------------------------------------
-    def update(self, dt: float, player, game_map: GameMap) -> None:
+    def update(
+        self,
+        dt: float,
+        player,
+        game_map: GameMap,
+        instincts_enabled: bool = True,
+    ) -> None:
         self.player = player
         self.game_map = game_map
         # A companion already working an object keeps its claim while others
@@ -146,7 +152,7 @@ class Party:
                 game_map,
                 player,
                 self.hold,
-                game_map.data.instincts,
+                instincts_enabled and game_map.data.instincts,
                 game_map.data.wander,
                 claimed,
                 self._warp,

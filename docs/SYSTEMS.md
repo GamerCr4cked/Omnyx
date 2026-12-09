@@ -20,7 +20,7 @@ Grid-locked, keyboard only.
 
 **Facing** is a separate value, set by the direction of the last move, and used by:
 
-- interaction (`Enter` / `Space` targets the tile in front)
+- interaction (`E` targets the adjacent companion or the tile in front)
 - attack direction
 - dialogue portraits and sprite frame selection
 
@@ -66,21 +66,23 @@ Companions are **never directly controlled**. They run a small behaviour stack, 
 ```
 1. Scripted      — cutscene / forced behavior     (highest)
 2. Instinct      — automatic world interaction
-3. Combat        — engage, assist, retreat         (M3)
+3. Combat        — strike adjacent enemies
 4. Follow        — pathfind to player when joined
 5. Idle          — personality flavor / wander    (lowest)
 ```
+
+Instincts pause while a fight is active, so a companion will not wander off to climb a ledge mid-battle.
 
 ### Personality profiles
 
 Each companion declares a profile in its data file; the runtime supplies the generic behavior, the world supplies the character.
 
-| Companion | Follow distance | Combat stance | Quirk |
+| Companion | Follow distance | Combat stance | Current stance effect |
 |---|---|---|---|
-| Fen | tight (2 tiles) | interceptor — steps between enemies and player | never wanders far |
-| Mira | wide (5 tiles) | flanker — goes around, pounces | attracted to climbable objects |
-| Ysolde | behind (1 tile) | support — debuffs, decoys, heals | retreats from enemies |
-| Bram | ahead (3 tiles) | vanguard — charges first | refuses to path near active spells |
+| Fen | tight (2 tiles) | interceptor | 2 damage; +1 when the enemy is next to Ren |
+| Mira | wide (5 tiles) | flanker | 2 damage; +1 when striking from behind |
+| Ysolde | behind (1 tile) | support | 1 damage at 2 tiles of reach |
+| Bram | ahead (3 tiles) | vanguard | 3 damage; +1 on every strike |
 
 These values live in each character's JSON. The engine only understands the generic behaviors.
 
@@ -152,36 +154,45 @@ Real-time, grid-native, Zelda-1 lineage.
 
 ### Player
 
-- `J` / `Z` — attack or cast in the facing direction.
-- Spells cost mana; basic melee does not (Ren has a weak staff strike).
-- Attack hits the first enemy in the target tile, with a 1-tile reach for some spells.
-- Cooldown 300 ms, independent of movement — you can move while attacking.
+- `J` / `Z` — staff strike in the facing direction. Free, 3 damage, 300 ms cooldown.
+- `K` / `X` — cast the active spell in the facing direction. Spells cost mana and have their own cooldown.
+- Ren starts with 20 HP and 10 mana; mana is restored by resting and, later, potions.
+- Melee hits the single tile in front. A spell travels up to its `range`, damaging the first enemy on the line, or resolving the first map object whose tags match its `opens`.
+- A wall stops the spell. A hit does not.
+- Combat never locks movement: you can move while attacking or casting.
 
 ### Companions
 
-- Auto-attack adjacent enemies on their own cadence.
-- Follow their stance from §4: vanguard/ intercept/ flank/ support.
+- Auto-strike adjacent enemies on their own cadence, without being told.
+- Follow their stance from §4:
+  - **vanguard** — 3 damage, +1 when striking; 0.85 s cadence.
+  - **interceptor** — 2 damage, +1 when the enemy is adjacent to Ren; 0.75 s.
+  - **flanker** — 2 damage, +1 when striking from behind; 0.9 s.
+  - **support** — 1 damage at 2 tiles of reach; 1.1 s.
 - Cannot die permanently. At 0 HP they are **downed**: they kneel, stop acting, and revive after 8 seconds or when the fight ends.
-- Downed companions still count as present for instincts, but will not act.
+- Downed companions still count as present for instincts and party composition, but will not act.
+- Instincts pause while a fight is active and resume when the last enemy disengages or dies.
 
 ### Enemies
 
 - Move on the grid, one tile per AI tick.
-- Contact damage on stepping into a target tile.
-- Simple state machine: `idle → alert → chase → attack → recover`.
-- Optional `ranged` variant with a projectile that travels tile to tile.
-- Health bars only when damaged. No numbers floating by default.
+- Simple state machine: `idle → alert → chase → attack → recover`. A windup ring telegraphs the strike.
+- Attacks resolve at the end of the windup; stepping out of reach makes the blow miss.
+- Return home after a leash distance, and reset on arrival.
+- Health bars appear once damaged. Damage numbers float above the hit and fade.
+- Implemented archetypes in `_template`: wolf (8 HP, fast), wisp (5 HP), brambleling (7 HP, heavy hit), and the Bramble Warden boss (26 HP).
+- Optional `ranged` variants with tile-travelling projectiles are planned, not implemented.
 
 ### Feel rules
 
 - 250 ms invulnerability after being hit, with a flash.
-- Knockback of 1 tile, and it obeys collision.
-- Hits produce: shake, sound, 60 ms hitstop, damage number (toggleable).
+- Knockback of 1 tile, and it obeys collision and never interrupts an in-flight step.
+- Hits produce: camera shake, 60 ms hitstop, and a floating damage number.
 - Fights should last 5–15 seconds for trash, 30–90 for bosses.
 
 ### Death
 
-Ren at 0 HP → fade to black → respawn at the last safe point (last door entered or camp) with full HP and a small XP toll. No game over screen. The world is unkind, not punitive.
+Ren at 0 HP → fade to black → respawn at the last safe point (last door entered or map entry) with full HP and mana. No game over screen. The XP toll arrives with progression. The world is unkind, not punitive.
 
 ---
 
@@ -197,19 +208,23 @@ A spell declares both a combat effect and a world interaction. The engine provid
 | `range` | tiles |
 | `element` | fire, force, light, mind, etc. |
 | `mana` | cost |
-| `cooldown` | ms |
+| `cooldown` | seconds |
 | `opens` | list of map tags it can resolve (`bramble`, `magic_seal`, `dark`) |
-| `projectile` | optional travel behavior |
+| `projectile` | travel behaviour; currently a cosmetic bolt |
+
+A world lists its starting spells in `world.json` as `spells_start`. The runtime loads those files, shows the active spell in the HUD, and never hard-codes a spell name.
 
 **Exile's planned spell list (grows by arc):**
 
 | Spell | Arc | Combat | Opens |
 |---|---|---|---|
-| Emberlight | 1 | small fire bolt | bramble, dark |
+| Emberlight | 1 | 4 damage, 2 tiles | bramble, dark |
 | Ward | 2 | damage shield | magic seals |
 | Sparkstep | 3 | short blink that damages what it passes | gaps, chasms |
 | Lantern | 4 | reveals invisible enemies | darkness zones |
 | Unmake | 7 | heavy single-target | dream geometry |
+
+**Implemented:** Emberlight — 4 damage, 2 mana, 0.75 s cooldown, range 2, `opens: ["bramble", "dark"]`. Casting it at the test-world bramble clears the tile and its collision.
 
 Ren learns spells from arc rewards and optional side stories. Spells are permanent.
 
@@ -394,6 +409,8 @@ The engine exposes `set_flag`, `get_flag`, `inc_flag`, and condition evaluation 
 - Party status: small portrait row showing HP and downed state
 - Active spell indicator
 - Interaction prompt when facing an interactable
+
+**Current M3 HUD:** HP and mana bars sit bottom-left, with the active spell and its mana cost beside them. Interaction, party and combat messages share one line above the bars. Dream/Tether arcs, the portrait row and out-of-combat hiding arrive with later slices.
 
 **Menus** (menu key, currently `Esc` or `Tab`):
 

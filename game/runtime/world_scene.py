@@ -15,8 +15,10 @@ from ..core.palette import rgb
 from ..core.scene import Scene
 from ..sdk.loader import World
 from ..sdk.schema import MapObject
+from ..sdk.spells import load_spells
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
+from .combat.combat import Combat
 from .grid import OPPOSITE, TILE
 from .map_loader import GameMap
 from .map_render import MapRenderer
@@ -40,7 +42,8 @@ MOOD_ROWS = (
 class WorldScene(Scene):
     __slots__ = (
         "world", "atlas", "sheet", "camera", "fade",
-        "game_map", "renderer", "player", "party", "return_stack",
+        "game_map", "renderer", "player", "party", "combat", "spells",
+        "return_stack", "safe_point", "respawn_pending",
         "location_timer", "hint_timer", "party_message", "party_message_timer",
         "pending_door", "map_id",
         "_start_map", "_start_x", "_start_y", "_start_facing",
@@ -72,7 +75,11 @@ class WorldScene(Scene):
         self.renderer: MapRenderer | None = None
         self.player: Player | None = None
         self.party = Party(world)
+        self.spells = load_spells(world.path, world.manifest.spells_start)
+        self.combat = Combat(world, self.spells)
         self.return_stack: list[tuple[str, int, int, str]] = []
+        self.safe_point: tuple[str, int, int, str] | None = None
+        self.respawn_pending = False
         self.location_timer = 0.0
         self.hint_timer = HINT_TIME
         self.party_message = ""
@@ -136,6 +143,8 @@ class WorldScene(Scene):
             self.player.place_at(tx, ty, facing)
 
         self.party.on_map_enter(self.player, game_map, renderer)
+        self.combat.on_map_enter(game_map, renderer, self.player, self.party)
+        self.safe_point = (map_id, tx, ty, facing)
         self.camera.set_bounds(game_map.pixel_width, game_map.pixel_height)
         self.camera.snap(self.player.centre_x, self.player.centre_y)
         self.location_timer = LOCATION_TIME
@@ -183,6 +192,25 @@ class WorldScene(Scene):
         map_id, tx, ty, facing = self.return_stack.pop()
         self._enter_map(map_id, tx, ty, facing)
 
+    def _respawn(self) -> None:
+        self.respawn_pending = False
+        if self.player is None:
+            return
+        self.player.health.reset()
+        self.player.mana = self.player.max_mana
+        if self.safe_point is None:
+            manifest = self.world.manifest
+            self._enter_map(
+                self._start_map or manifest.start_map,
+                manifest.start_x,
+                manifest.start_y,
+                manifest.start_facing,
+            )
+        else:
+            self._enter_map(*self.safe_point)
+        self.party_message = "You wake at the last safe place."
+        self.party_message_timer = 3.0
+
     # -- frame ----------------------------------------------------------------
     def update(self, dt: float) -> None:
         if self.player is None or self.game_map is None:
@@ -197,29 +225,54 @@ class WorldScene(Scene):
 
         if self.fade.busy:
             if self.fade.advance(dt):
-                self._travel()
+                if self.respawn_pending:
+                    self._respawn()
+                else:
+                    self._travel()
             return
 
-        if self.app.input.hit(pygame.K_e):
-            result = self.party.interact(self.player)
-            if result is not None:
-                _companion, _action, message = result
-                self.party_message = message
-                self.party_message_timer = 2.2
-        if self.app.input.hit(pygame.K_q):
-            held = self.party.toggle_hold()
-            self.party_message = "Party holds." if held else "Party follows."
-            self.party_message_timer = 2.0
+        frozen = self.combat.hitstop > 0.0
 
-        self.player.update(dt, self.app.input.axis(), self.game_map)
-        self.party.update(dt, self.player, self.game_map)
-        notice = self.party.take_notice()
+        if not frozen:
+            if self.app.input.hit(pygame.K_e):
+                result = self.party.interact(self.player)
+                if result is not None:
+                    _companion, _action, message = result
+                    self.party_message = message
+                    self.party_message_timer = 2.2
+            if self.app.input.hit(pygame.K_q):
+                held = self.party.toggle_hold()
+                self.party_message = "Party holds." if held else "Party follows."
+                self.party_message_timer = 2.0
+            if self.app.input.hit(pygame.K_j, pygame.K_z):
+                self.combat.player_attack(self.player, self.party)
+            if self.app.input.hit(pygame.K_k, pygame.K_x):
+                self.combat.player_cast(self.player, self.party)
+
+            self.player.update(dt, self.app.input.axis(), self.game_map)
+            self.party.update(
+                dt, self.player, self.game_map,
+                instincts_enabled=not self.combat.in_combat,
+            )
+            notice = self.party.take_notice()
+            if notice:
+                self.party_message = notice
+                self.party_message_timer = 2.2
+
+        self.combat.update(dt, self.player, self.party)
+        notice = self.combat.take_notice()
         if notice:
             self.party_message = notice
-            self.party_message_timer = 2.2
+            self.party_message_timer = 2.4
         self.camera.follow(self.player.centre_x, self.player.centre_y, dt)
 
-        if self.player.consume_arrival():
+        if self.combat.player_defeated and not self.respawn_pending and not self.fade.busy:
+            self.respawn_pending = True
+            self.party_message = "You fall."
+            self.party_message_timer = 2.4
+            self.fade.begin()
+
+        if not frozen and self.player.consume_arrival():
             door = self.game_map.door_at(self.player.tx, self.player.ty)
             if door is not None:
                 self.pending_door = door
@@ -227,17 +280,23 @@ class WorldScene(Scene):
 
     def draw(self, canvas: pygame.Surface) -> None:
         canvas.fill(rgb("ink"))
+        shake_x, shake_y = self.combat.shake_offset
+        cam_x = self.camera.pixel_x + shake_x
+        cam_y = self.camera.pixel_y + shake_y
         if self.renderer is not None:
-            self.renderer.draw(canvas, self.camera.pixel_x, self.camera.pixel_y)
+            self.renderer.draw(canvas, cam_x, cam_y)
 
         actors = list(self.party.actors())
+        actors.extend(self.combat.enemies)
         if self.player is not None:
             actors.append(self.player)
         for actor in sorted(actors, key=lambda item: item.sort_y):
-            actor.draw(canvas, self.camera.pixel_x, self.camera.pixel_y)
+            actor.draw(canvas, cam_x, cam_y)
 
+        self.combat.draw_world(canvas, cam_x, cam_y, self.app.font_dim)
         self._draw_location(canvas)
         self._draw_mood_panel(canvas)
+        self.combat.draw_hud(canvas, self.app.font_dim)
         self.fade.draw(canvas)
 
     def _draw_mood_panel(self, canvas: pygame.Surface) -> None:
@@ -286,12 +345,12 @@ class WorldScene(Scene):
 
         if self.hint_timer > 0.0:
             alpha = 255 if self.hint_timer > 0.8 else int(255 * self.hint_timer / 0.8)
-            hint = self.app.font_dim.render("WASD / arrows   E ask   Q hold")
+            hint = self.app.font_dim.render("WASD move   J attack   K cast   E ask   Q hold")
             pill = pygame.Surface((hint.get_width() + 12, 15), pygame.SRCALPHA)
             pill.fill((11, 10, 16, 145))
             pill.blit(hint, (6, 4))
             pill.set_alpha(alpha)
-            canvas.blit(pill, (10, 337))
+            canvas.blit(pill, (630 - pill.get_width(), 8))
 
         if self.party_message_timer > 0.0 and self.party_message:
             label = self.app.font_dim.render(self.party_message)
@@ -321,5 +380,7 @@ class WorldScene(Scene):
             f"TILE {self.player.tx},{self.player.ty} {self.player.facing.upper()}",
             f"CAM {self.camera.pixel_x},{self.camera.pixel_y}",
             f"RETURN {len(self.return_stack)}",
+            f"HP {self.player.health.hp}/{self.player.health.maximum} MANA {self.player.mana}",
+            f"ENEMIES {len(self.combat.enemies)}",
             *self.party.debug_lines(),
         )

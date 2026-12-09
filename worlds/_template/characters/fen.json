@@ -2,6 +2,7 @@
   "id": "fen",
   "name": "Fen",
   "sprite": "fen.png",
+  "health": 12,
   "ai": {
     "follow_distance": 2,
     "stance": "interceptor"

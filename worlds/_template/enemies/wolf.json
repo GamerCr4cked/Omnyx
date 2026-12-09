@@ -1,0 +1,14 @@
+{
+  "id": "wolf",
+  "name": "Wolf",
+  "sprite": "wolf.png",
+  "health": 8,
+  "damage": 2,
+  "speed": 0.34,
+  "aggro": 5,
+  "range": 1,
+  "windup": 0.22,
+  "recover": 0.5,
+  "leash": 10,
+  "xp": 2
+}

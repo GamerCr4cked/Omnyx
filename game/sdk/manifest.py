@@ -83,6 +83,7 @@ def load_manifest(world_dir: Path) -> WorldManifest:
         characters=tuple(raw.get("characters", ())),
         playable=str(raw.get("playable", "")),
         party_start=tuple(raw.get("party_start", ())),
+        spells_start=tuple(raw.get("spells_start", ())),
         asset_pack=str(raw.get("asset_pack", "default")),
         player_sprite=str(raw.get("player_sprite", "ren.png")),
         raw=raw,

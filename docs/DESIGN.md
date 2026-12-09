@@ -20,7 +20,7 @@ These are locked unless you say otherwise.
 | Ren's gift | He can act on real places from inside a dream about them (`SYSTEMS.md §8`) |
 | Nature's voice | **It speaks.** Plainly. It never lies, never threatens, never explains more than it must |
 | Ren's cost | He loses **control of himself** as he gives himself to Nature (Tether, `SYSTEMS.md §8`) |
-| Combat | Real-time, grid-native, one attack/cast button |
+| Combat | Real-time, grid-native: staff strike and spell cast on separate keys |
 | Tone | Mixed — warm campfire, cold road |
 | Multiplayer | **Out of scope** |
 | Studio (world editor) | Long-term plan, phase 8 |

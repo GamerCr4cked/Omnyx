@@ -66,6 +66,19 @@ class Builder:
         entry.update(data)
         self.objects.append(entry)
 
+    def free_near(self, x: int, y: int, radius: int = 5) -> tuple[int, int]:
+        for distance in range(radius + 1):
+            for dy in range(-distance, distance + 1):
+                for dx in range(-distance, distance + 1):
+                    if abs(dx) + abs(dy) != distance:
+                        continue
+                    tx, ty = x + dx, y + dy
+                    if not (0 <= tx < self.width and 0 <= ty < self.height):
+                        continue
+                    if not self.collision[ty][tx]:
+                        return tx, ty
+        return x, y
+
     def door(self, object_id: str, x: int, y: int, **data) -> None:
         data.setdefault("facing", "down")
         data.setdefault("transition", "fade")
@@ -195,12 +208,21 @@ def build_village(atlas: dict[str, int]) -> dict:
     for x, y in ((26, 15), (26, 20)):
         b.set_decor(x, y, "tree")
         b.block(x, y)
-    b.set_decor(25, 18, "bush")
-    b.block(25, 18)
+    b.set_decor(24, 17, "bush")
+    b.block(24, 17)
 
     # Well.
     b.set_decor(21, 17, "well")
     b.block(21, 17)
+
+    # Bramble blocking the pond path — Emberlight or Bram can clear it.
+    bramble_x, bramble_y = 25, 18
+    b.set_decor(bramble_x, bramble_y, "bramble")
+    b.block(bramble_x, bramble_y)
+    b.add(
+        "bramble", "bramble_pond", bramble_x, bramble_y,
+        tag="bramble", becomes="grass_tall", removes_collision=True,
+    )
 
     # Fence line north of the high street, with a gap to walk through.
     for x in list(range(3, 7)) + list(range(8, 12)):
@@ -286,6 +308,20 @@ def build_village(atlas: dict[str, int]) -> dict:
             b.block(x, y)
 
     b.add("spawn", "village_spawn", 18, 16)
+
+    # Enemies. Positions are nudged to the nearest open tile so later map
+    # changes cannot bury one inside a tree.
+    for object_id, kind, x, y, facing in (
+        ("wolf_lane", "wolf", 21, 20, "left"),
+        ("wolf_west", "wolf", 5, 20, "right"),
+        ("wolf_pond", "wolf", 30, 12, "down"),
+        ("wisp_ruin", "wisp", 30, 9, "left"),
+        ("brambleling_edge", "brambleling", 3, 17, "right"),
+        ("warden_grove", "warden", 31, 6, "down"),
+    ):
+        ex, ey = b.free_near(x, y)
+        b.add("enemy", object_id, ex, ey, enemy=kind, facing=facing)
+
     return b.build(atlas)
 
 
@@ -388,6 +424,7 @@ CHARACTERS = {
         "id": "fen",
         "name": "Fen",
         "sprite": "fen.png",
+        "health": 12,
         "ai": {"follow_distance": 2, "stance": "interceptor"},
         "instinct": {"type": "scent", "range": 5, "tags": ["hidden", "scent_trail"]},
         "moods": {"trust": 6, "warmth": 5, "tension": 2},
@@ -396,6 +433,7 @@ CHARACTERS = {
         "id": "mira",
         "name": "Mira",
         "sprite": "mira.png",
+        "health": 10,
         "ai": {"follow_distance": 5, "stance": "flanker"},
         "instinct": {"type": "climb", "range": 3, "tags": ["climbable"]},
         "moods": {"trust": 7, "warmth": 6, "tension": 1},
@@ -404,6 +442,7 @@ CHARACTERS = {
         "id": "ysolde",
         "name": "Ysolde",
         "sprite": "ysolde.png",
+        "health": 9,
         "ai": {"follow_distance": 1, "stance": "support"},
         "instinct": {"type": "illusion", "range": 4, "tags": ["false_wall", "concealed"]},
         "moods": {"trust": 4, "warmth": 4, "tension": 4},
@@ -412,9 +451,86 @@ CHARACTERS = {
         "id": "bram",
         "name": "Bram",
         "sprite": "bram.png",
+        "health": 14,
         "ai": {"follow_distance": 3, "stance": "vanguard"},
         "instinct": {"type": "force", "range": 2, "tags": ["breakable", "barrier"]},
         "moods": {"trust": 3, "warmth": 2, "tension": 5},
+    },
+}
+
+
+ENEMIES = {
+    "wolf": {
+        "id": "wolf",
+        "name": "Wolf",
+        "sprite": "wolf.png",
+        "health": 8,
+        "damage": 2,
+        "speed": 0.34,
+        "aggro": 5,
+        "range": 1,
+        "windup": 0.22,
+        "recover": 0.5,
+        "leash": 10,
+        "xp": 2,
+    },
+    "wisp": {
+        "id": "wisp",
+        "name": "Wisp",
+        "sprite": "wisp.png",
+        "health": 5,
+        "damage": 2,
+        "speed": 0.30,
+        "aggro": 4,
+        "range": 1,
+        "windup": 0.18,
+        "recover": 0.45,
+        "leash": 8,
+        "xp": 2,
+    },
+    "brambleling": {
+        "id": "brambleling",
+        "name": "Brambleling",
+        "sprite": "brambleling.png",
+        "health": 7,
+        "damage": 3,
+        "speed": 0.45,
+        "aggro": 4,
+        "range": 1,
+        "windup": 0.28,
+        "recover": 0.55,
+        "leash": 8,
+        "xp": 3,
+    },
+    "warden": {
+        "id": "warden",
+        "name": "Bramble Warden",
+        "sprite": "warden.png",
+        "health": 26,
+        "damage": 4,
+        "speed": 0.55,
+        "aggro": 6,
+        "range": 1,
+        "windup": 0.35,
+        "recover": 0.7,
+        "leash": 12,
+        "xp": 10,
+        "tags": ["boss"],
+    },
+}
+
+
+SPELLS = {
+    "emberlight": {
+        "id": "emberlight",
+        "name": "Emberlight",
+        "damage": 4,
+        "range": 2,
+        "element": "fire",
+        "mana": 2,
+        "cooldown": 0.75,
+        "opens": ["bramble", "dark"],
+        "projectile": True,
     },
 }
 
@@ -428,12 +544,24 @@ def main() -> int:
     maps_dir.mkdir(parents=True, exist_ok=True)
     characters_dir = WORLD_DIR / "characters"
     characters_dir.mkdir(parents=True, exist_ok=True)
+    enemies_dir = WORLD_DIR / "enemies"
+    enemies_dir.mkdir(parents=True, exist_ok=True)
+    spells_dir = WORLD_DIR / "spells"
+    spells_dir.mkdir(parents=True, exist_ok=True)
 
     write_map(maps_dir / "village.json", build_village(atlas))
     write_map(maps_dir / "cottage.json", build_cottage(atlas))
     for character_id, character in CHARACTERS.items():
         (characters_dir / f"{character_id}.json").write_text(
             json.dumps(character, indent=2) + "\n", encoding="utf-8"
+        )
+    for enemy_id, enemy in ENEMIES.items():
+        (enemies_dir / f"{enemy_id}.json").write_text(
+            json.dumps(enemy, indent=2) + "\n", encoding="utf-8"
+        )
+    for spell_id, spell in SPELLS.items():
+        (spells_dir / f"{spell_id}.json").write_text(
+            json.dumps(spell, indent=2) + "\n", encoding="utf-8"
         )
 
     manifest = {
@@ -453,6 +581,7 @@ def main() -> int:
         "characters": list(CHARACTERS),
         "playable": "ren",
         "party_start": [],
+        "spells_start": list(SPELLS),
         "asset_pack": "default",
         "player_sprite": "ren.png",
     }
@@ -465,6 +594,8 @@ def main() -> int:
     print(f"  village {VILLAGE_W}x{VILLAGE_H}")
     print(f"  cottage {COTTAGE_W}x{COTTAGE_H}")
     print(f"  characters: {', '.join(CHARACTERS)}")
+    print(f"  enemies: {', '.join(ENEMIES)}")
+    print(f"  spells: {', '.join(SPELLS)}")
     return 0
 
 

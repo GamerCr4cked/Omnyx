@@ -1,0 +1,14 @@
+{
+  "id": "wisp",
+  "name": "Wisp",
+  "sprite": "wisp.png",
+  "health": 5,
+  "damage": 2,
+  "speed": 0.3,
+  "aggro": 4,
+  "range": 1,
+  "windup": 0.18,
+  "recover": 0.45,
+  "leash": 8,
+  "xp": 2
+}
