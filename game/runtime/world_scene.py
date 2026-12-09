@@ -19,7 +19,7 @@ from ..sdk.spells import load_spells
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .combat.combat import Combat
-from .grid import OPPOSITE, TILE
+from .grid import DIRECTIONS, OPPOSITE, TILE
 from .map_loader import GameMap
 from .map_render import MapRenderer
 from .party import Party
@@ -47,6 +47,9 @@ class WorldScene(Scene):
         "location_timer", "hint_timer", "party_message", "party_message_timer",
         "pending_door", "map_id",
         "_start_map", "_start_x", "_start_y", "_start_facing",
+        # Dream / Tether
+        "dream_active", "dream_timer", "dream_overlay_timer",
+        "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
     )
 
     def __init__(
@@ -90,6 +93,13 @@ class WorldScene(Scene):
         self._start_x = start_x
         self._start_y = start_y
         self._start_facing = start_facing
+        # Dream / Tether
+        self.dream_active = False
+        self.dream_timer = 0.0
+        self.dream_overlay_timer = 0.0
+        self.tether_hooks_pending: list[str] = []
+        self.autowalk_steps = 0
+        self.autowalk_dir = (0, 0)
 
     # -- lifecycle ------------------------------------------------------------
     def on_enter(self) -> None:
@@ -132,7 +142,16 @@ class WorldScene(Scene):
         if facing not in DIRECTION_ROWS:
             facing = "down"
 
-        renderer = MapRenderer(game_map, self.atlas)
+        # Check for dream map type and palette override
+        palette_override = None
+        if data.type == "dream":
+            palette_override = data.data.get("palette_override", "dream_cold")
+            self.dream_active = True
+            self.dream_timer = 0.0
+        else:
+            self.dream_active = False
+
+        renderer = MapRenderer(game_map, self.atlas, palette_override)
 
         self.map_id = map_id
         self.game_map = game_map
@@ -223,6 +242,14 @@ class WorldScene(Scene):
         if self.party_message_timer > 0.0:
             self.party_message_timer = max(0.0, self.party_message_timer - dt)
 
+        # Dream overlay timer
+        if self.dream_overlay_timer > 0.0:
+            self.dream_overlay_timer = max(0.0, self.dream_overlay_timer - dt)
+
+        # Tether autowalk (hook at 60)
+        if self.autowalk_steps > 0 and not frozen:
+            self._process_autowalk(dt)
+
         if self.fade.busy:
             if self.fade.advance(dt):
                 if self.respawn_pending:
@@ -234,7 +261,9 @@ class WorldScene(Scene):
         frozen = self.combat.hitstop > 0.0
 
         if not frozen:
+            # Sleep interaction on bed/campfire
             if self.app.input.hit(pygame.K_e):
+                self._try_sleep()
                 result = self.party.interact(self.player)
                 if result is not None:
                     _companion, _action, message = result
@@ -278,6 +307,104 @@ class WorldScene(Scene):
                 self.pending_door = door
                 self.fade.begin()
 
+    def _try_sleep(self) -> None:
+        """Try to sleep at a bed or campfire."""
+        if self.game_map is None or self.player is None:
+            return
+        # Check for bed object at player position or adjacent
+        bed = self.game_map.object_at(self.player.tx, self.player.ty, "bed")
+        if bed is None:
+            # Check adjacent tiles
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                bed = self.game_map.object_at(self.player.tx + dx, self.player.ty + dy, "bed")
+                if bed:
+                    break
+        if bed is None:
+            # Check for campfire
+            for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                fire = self.game_map.object_at(self.player.tx + dx, self.player.ty + dy, "campfire")
+                if fire:
+                    bed = fire
+                    break
+        if bed:
+            self._sleep()
+
+    def _sleep(self) -> None:
+        """Enter a dream. Refills Dream resource."""
+        if self.player is None:
+            return
+        self.player.sleep()
+        self.party_message = "You sleep. Dream refilled."
+        self.party_message_timer = 2.5
+
+    def _process_autowalk(self, dt: float) -> None:
+        """Process autowalk from Tether hook (60 threshold)."""
+        if self.autowalk_steps <= 0 or self.player is None or self.game_map is None:
+            return
+        
+        dx, dy = self.autowalk_dir
+        target_x = self.player.tx + dx
+        target_y = self.player.ty + dy
+        
+        if self.game_map.blocked(target_x, target_y):
+            self.autowalk_steps = 0
+            return
+        
+        self.player.start_step(dx, dy)
+        self.autowalk_steps -= 1
+        
+        if self.autowalk_steps == 0:
+            self.party_message = "You feel a tug..."
+            self.party_message_timer = 2.0
+
+    def trigger_tether_autowalk(self, direction: tuple[int, int]) -> None:
+        """Trigger the autowalk hook (Tether <= 60)."""
+        self.autowalk_steps = 2
+        self.autowalk_dir = direction
+        self.party_message = "Something pulls at you..."
+        self.party_message_timer = 2.0
+
+    def apply_dream_actions(self) -> None:
+        """Apply queued dream actions on waking."""
+        if self.player is None or self.game_map is None:
+            return
+        actions = self.player.dream_wake()
+        if actions:
+            self.game_map.apply_dream_actions(actions, self.renderer)
+            self.party_message = "The dream lingers... something has changed."
+            self.party_message_timer = 3.0
+            
+            # Spend Tether for each action
+            for action in actions:
+                crossed = self.player.spend_tether(action.cost)
+                for hook in crossed:
+                    self._trigger_tether_hook(hook)
+
+            # Dream overlay after waking
+            self.dream_overlay_timer = 3.0
+
+    def _trigger_tether_hook(self, hook_name: str) -> None:
+        """Trigger a Tether loss-of-control hook."""
+        if hook_name == "autowalk":
+            # The player walks two tiles in facing direction
+            dx, dy = DIRECTIONS[self.player.facing]
+            self.trigger_tether_autowalk((dx, dy))
+        elif hook_name == "autocast":
+            # A spell casts itself at nearest enemy
+            if self.combat.cast_spell and self.combat.enemies:
+                self.party_message = "Your hand moves on its own..."
+                self.party_message_timer = 2.5
+                # The combat system will handle this
+        elif hook_name == "forced_line":
+            self.party_message = "Words leave your mouth unbidden."
+            self.party_message_timer = 2.5
+        elif hook_name == "possession":
+            self.party_message = "You are not in control."
+            self.party_message_timer = 3.0
+        elif hook_name == "scripted":
+            self.party_message = "Nature speaks through you."
+            self.party_message_timer = 4.0
+
     def draw(self, canvas: pygame.Surface) -> None:
         canvas.fill(rgb("ink"))
         shake_x, shake_y = self.combat.shake_offset
@@ -294,6 +421,14 @@ class WorldScene(Scene):
             actor.draw(canvas, cam_x, cam_y)
 
         self.combat.draw_world(canvas, cam_x, cam_y, self.app.font_dim)
+        
+        # Dream overlay (visual bleed when Tether is low or after Dreamreach)
+        if self.dream_overlay_timer > 0.0 and self.renderer is not None:
+            intensity = self.dream_overlay_timer / 3.0
+            if self.player and self.player.tether.fraction < 0.5:
+                intensity *= 2.0 - self.player.tether.fraction * 2
+            self.renderer.apply_dream_overlay(canvas, cam_x, cam_y, min(1.0, intensity))
+        
         self._draw_location(canvas)
         self._draw_mood_panel(canvas)
         self.combat.draw_hud(canvas, self.app.font_dim)

@@ -49,6 +49,12 @@
   },
   "objects": [
     {
+      "type": "bed",
+      "id": "bed_cottage",
+      "x": 2,
+      "y": 2
+    },
+    {
       "type": "breakable",
       "id": "rock_cottage",
       "x": 3,

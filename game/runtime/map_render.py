@@ -10,17 +10,24 @@ import pygame
 
 from ..core import log
 from ..core.assets import Atlas
+from ..core.palette import PALETTE
 from .grid import TILE
 from .map_loader import GameMap
 
 
 class MapRenderer:
-    __slots__ = ("game_map", "atlas", "surface")
+    __slots__ = ("game_map", "atlas", "surface", "palette_override", "palette_map")
 
-    def __init__(self, game_map: GameMap, atlas: Atlas) -> None:
+    def __init__(
+        self,
+        game_map: GameMap,
+        atlas: Atlas,
+        palette_override: str | None = None,
+    ) -> None:
         self.game_map = game_map
         self.atlas = atlas
         data = game_map.data
+        self.palette_override = palette_override
 
         self.surface = pygame.Surface(
             (game_map.width * TILE, game_map.height * TILE),
@@ -28,7 +35,12 @@ class MapRenderer:
         )
         self.surface.fill((0, 0, 0, 0))
 
-        palette = data.palette
+        # Build the palette map, applying dream override if needed
+        palette = list(data.palette)
+        if palette_override and palette_override in ("dream_cold", "dream_warm", "dream_green"):
+            palette = self._apply_dream_palette(palette, palette_override)
+        self.palette_map = palette
+
         for index, value in enumerate(data.ground):
             if value < 0:
                 continue
@@ -54,12 +66,34 @@ class MapRenderer:
             "map render '%s': %dx%d px", data.id, self.surface.get_width(), self.surface.get_height()
         )
 
+    def _apply_dream_palette(self, palette: list[str], override: str) -> list[str]:
+        """Map standard palette names to dream palette variants."""
+        from ..core.palette import FAMILIES
+        
+        dream_families = {
+            "dream_cold": {"dark": "dream_cold", "warm": "dream_warm", "green": "dream_green"},
+            "dream_warm": {"dark": "dream_cold", "warm": "dream_warm", "green": "dream_green"},
+            "dream_green": {"dark": "dream_cold", "warm": "dream_warm", "green": "dream_green"},
+        }
+        
+        # Create a mapping from standard colors to dream colors
+        color_map = {}
+        for standard_family, dream_family in dream_families.get(override, {}).items():
+            standard_colors = FAMILIES.get(standard_family, ())
+            dream_colors = FAMILIES.get(dream_family, ())
+            for i, std_color in enumerate(standard_colors):
+                if i < len(dream_colors):
+                    color_map[std_color] = dream_colors[i]
+        
+        # Apply mapping
+        return [color_map.get(name, name) for name in palette]
+
     def redraw_tile(self, tx: int, ty: int) -> None:
         """Repaint one tile after an object mutates."""
         game_map = self.game_map
         if not game_map.in_bounds(tx, ty):
             return
-        palette = game_map.data.palette
+        palette = self.palette_map
         index = ty * game_map.width + tx
         rect = pygame.Rect(tx * TILE, ty * TILE, TILE, TILE)
         self.surface.fill((0, 0, 0, 0), rect)
@@ -79,3 +113,22 @@ class MapRenderer:
 
     def draw(self, canvas: pygame.Surface, cam_x: int, cam_y: int) -> None:
         canvas.blit(self.surface, (-cam_x, -cam_y))
+
+    def apply_dream_overlay(self, canvas: pygame.Surface, cam_x: int, cam_y: int, intensity: float = 1.0) -> None:
+        """Draw a dreamy overlay on top of the rendered map.
+        
+        Args:
+            canvas: Target surface
+            cam_x, cam_y: Camera offset
+            intensity: 0.0 to 1.0, controls overlay strength
+        """
+        if intensity <= 0.0:
+            return
+        
+        # Create a subtle color shift overlay
+        overlay = pygame.Surface((640, 360), pygame.SRCALPHA)
+        # Dream tint - slight purple/blue shift
+        r, g, b = 100, 80, 140
+        alpha = int(30 * intensity)
+        overlay.fill((r, g, b, alpha))
+        canvas.blit(overlay, (0, 0), special_flags=pygame.BLEND_RGB_ADD)

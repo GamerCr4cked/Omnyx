@@ -227,6 +227,28 @@ def _parse_objects(
                 _int_field(data, "to_x", f"{where}.to_x")
                 _int_field(data, "to_y", f"{where}.to_y")
 
+        if kind == "dream_anchor":
+            # Validate dream anchor fields
+            real_object = data.get("real_object", "")
+            if not isinstance(real_object, str) or not real_object:
+                raise WorldError(f"{where}: dream_anchor requires 'real_object'")
+            actions = data.get("actions", [])
+            if not isinstance(actions, list) or not actions:
+                raise WorldError(f"{where}: dream_anchor requires 'actions' list")
+            valid_actions = {"open", "reveal", "repair", "read"}
+            for action in actions:
+                if action not in valid_actions:
+                    raise WorldError(f"{where}: invalid action '{action}'; must be one of {sorted(valid_actions)}")
+            cost = data.get("cost", 1)
+            if not isinstance(cost, int) or cost < 1:
+                raise WorldError(f"{where}: dream_anchor cost must be a positive integer")
+            permanent = data.get("permanent", True)
+            if not isinstance(permanent, bool):
+                raise WorldError(f"{where}: dream_anchor permanent must be a boolean")
+
+        # Bed and campfire are simple interaction objects; no extra validation needed
+        # They are used by the sleep system in world_scene.py
+
         objects.append(MapObject(kind, object_id, x, y, w, h, data))
     return objects
 

@@ -309,6 +309,9 @@ def build_village(atlas: dict[str, int]) -> dict:
 
     b.add("spawn", "village_spawn", 18, 16)
 
+    # Campfire near the village center for sleeping/resting
+    b.add("campfire", "campfire_village", 18, 14)
+
     # Enemies. Positions are nudged to the nearest open tile so later map
     # changes cannot bury one inside a tree.
     for object_id, kind, x, y, facing in (
@@ -346,6 +349,7 @@ def build_cottage(atlas: dict[str, int]) -> dict:
 
     b.set_decor(2, 2, "bed")
     b.block(2, 2)
+    b.add("bed", "bed_cottage", 2, 2)
 
     b.set_decor(8, 3, "table")
     b.block(8, 3)

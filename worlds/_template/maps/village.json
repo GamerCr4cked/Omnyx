@@ -130,6 +130,12 @@
       "y": 16
     },
     {
+      "type": "campfire",
+      "id": "campfire_village",
+      "x": 18,
+      "y": 14
+    },
+    {
       "type": "enemy",
       "id": "wolf_lane",
       "x": 21,

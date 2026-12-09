@@ -50,6 +50,18 @@ PALETTE: dict[str, int] = {
     "ok": 0x6FBF73,
     "warn": 0xE0B84A,
     "bad": 0xD85050,
+    # --- dream palette overrides ----------------------------------------------
+    "dream_ink": 0x1A0A2E,
+    "dream_void": 0x2D1B4E,
+    "dream_mist": 0x7A5CC8,
+    "dream_silver": 0xB8A0E8,
+    "dream_bone": 0xE8D8F8,
+    "dream_ember": 0xF2604C,
+    "dream_flame": 0xFF925A,
+    "dream_gold": 0xFFD16E,
+    "dream_rose": 0xF47C9E,
+    "dream_fern": 0x5E8B5E,
+    "dream_leaf": 0x9FAF7A,
 }
 
 # Kept for readability in art code: ordered families.
@@ -61,6 +73,9 @@ FAMILIES: dict[str, tuple[str, ...]] = {
     "green": ("moss", "fern", "leaf"),
     "water": ("sea", "ice"),
     "signal": ("ok", "warn", "bad"),
+    "dream_cold": ("dream_ink", "dream_void", "dream_mist", "dream_silver", "dream_bone", "dream_rose"),
+    "dream_warm": ("dream_ember", "dream_flame", "dream_gold", "honey"),
+    "dream_green": ("dream_fern", "dream_leaf", "moss"),
 }
 
 

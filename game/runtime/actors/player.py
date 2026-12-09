@@ -13,7 +13,7 @@ import pygame
 
 from ...core.assets import SpriteSheet
 from ...core.palette import rgb
-from ..combat.health import Health
+from ..combat.health import Dream, Health, Tether
 from ..grid import DIRECTIONS, facing_from_delta
 from ..map_loader import GameMap
 from .actor import (
@@ -27,6 +27,8 @@ REPEAT_DELAY = 0.22
 
 PLAYER_MAX_HP = 20
 PLAYER_MAX_MANA = 10
+PLAYER_MAX_DREAM = 3
+PLAYER_MAX_TETHER = 100
 ATTACK_ANIM = 0.18
 CAST_ANIM = 0.22
 
@@ -34,7 +36,7 @@ CAST_ANIM = 0.22
 class Player(GridActor):
     __slots__ = (
         "cooldown", "last_axis", "health", "mana", "max_mana",
-        "attack_timer", "attack_dir", "cast_timer", "cast_dir",
+        "dream", "tether", "attack_timer", "attack_dir", "cast_timer", "cast_dir",
     )
 
     def __init__(
@@ -50,6 +52,8 @@ class Player(GridActor):
         self.health = Health(PLAYER_MAX_HP)
         self.max_mana = PLAYER_MAX_MANA
         self.mana = self.max_mana
+        self.dream = Dream(PLAYER_MAX_DREAM)
+        self.tether = Tether(PLAYER_MAX_TETHER)
         self.attack_timer = 0.0
         self.attack_dir = facing
         self.cast_timer = 0.0
@@ -61,6 +65,40 @@ class Player(GridActor):
         self.last_axis = (0, 0)
         self.attack_timer = 0.0
         self.cast_timer = 0.0
+
+    # -- dream / tether ---------------------------------------------------------
+    def sleep(self) -> None:
+        """Called when the player sleeps at a bed, shrine, or campfire.
+        Refills Dream, does not affect Tether or mana."""
+        self.dream.refill()
+        self.health.reset(full=True)
+
+    def rest(self) -> None:
+        """Called at camp with the party. Recovers Tether and mana."""
+        self.tether.recover(15)
+        self.mana = self.max_mana
+
+    def spend_tether(self, amount: int) -> list[str]:
+        """Spend Tether for a Dreamreach action. Returns crossed hook names."""
+        old = self.tether.current
+        self.tether.spend(amount)
+        return self.tether.threshold_crossed(old, self.tether.current)
+
+    def dream_can_act(self) -> bool:
+        return self.dream.can_act()
+
+    def dream_spend(self, amount: int = 1) -> bool:
+        return self.dream.spend(amount)
+
+    def dream_begin(self, dream_map_id: str) -> None:
+        self.dream.begin_dream(dream_map_id)
+
+    def dream_queue(self, anchor_id: str, action: str, cost: int = 1, permanent: bool = True, data: dict | None = None) -> bool:
+        from ..combat.health import DreamAction
+        return self.dream.queue_action(DreamAction(anchor_id, action, cost, permanent, data))
+
+    def dream_wake(self) -> list:
+        return self.dream.wake()
 
     # -- combat ---------------------------------------------------------------
     def start_attack(self) -> None:
