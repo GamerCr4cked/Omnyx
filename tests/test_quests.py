@@ -73,6 +73,21 @@ class QuestJournalTests(unittest.TestCase):
         journal.start("side_well_witch")
         self.assertEqual(journal.status("side_well_witch"), "active")
 
+    def test_invalid_reward_does_not_partially_complete_quest(self) -> None:
+        self.state["flags"]["arc"] = 2
+        definition = [{
+            "id": "broken",
+            "steps": [{"id": "finish"}],
+            "reward": {"xp": -1, "flags": {"should_not_apply": True}},
+        }]
+        journal = QuestJournal(definition, self.state)
+        self.assertTrue(journal.start("broken"))
+        with self.assertRaises(QuestError):
+            journal.complete_step("broken")
+        self.assertEqual(journal.status("broken"), "active")
+        self.assertEqual(self.state["quest_progress"]["broken"]["step"], 0)
+        self.assertNotIn("should_not_apply", self.state["flags"])
+
 
 if __name__ == "__main__":
     unittest.main()
