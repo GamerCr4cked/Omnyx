@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, MutableMapping
+from pathlib import Path
 from typing import Any
 
 from .conditions import evaluate
+from .manifest import ID_PATTERN
+from .schema import WorldError
 
 
 class QuestError(ValueError):
@@ -164,3 +168,32 @@ class QuestJournal:
             return float(self.state["flags"].get("arc", 0))
         except (TypeError, ValueError):
             return 0.0
+
+
+
+def load_quests(world_path: Path) -> list[dict[str, Any]]:
+    """Load and validate all quest definitions in a world package."""
+    folder = world_path / "quests"
+    if not folder.is_dir():
+        return []
+    definitions: list[dict[str, Any]] = []
+    for path in sorted(folder.glob("*.json")):
+        quest_id = path.stem
+        if not ID_PATTERN.fullmatch(quest_id):
+            raise WorldError(f"invalid quest id from filename: {path.name}")
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise WorldError(f"quests/{path.name}: invalid JSON: {exc}") from exc
+        if not isinstance(raw, dict):
+            raise WorldError(f"quests/{path.name}: top level must be an object")
+        if raw.get("id") != quest_id:
+            raise WorldError(
+                f"quests/{path.name}: id is {raw.get('id')!r}, expected {quest_id!r}"
+            )
+        definitions.append(raw)
+    try:
+        QuestJournal(definitions)
+    except (QuestError, TypeError, ValueError) as exc:
+        raise WorldError(f"invalid quest definitions: {exc}") from exc
+    return definitions
