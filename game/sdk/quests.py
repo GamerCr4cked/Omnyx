@@ -29,7 +29,8 @@ class QuestJournal:
         for key in ("flags", "items", "moods", "quests", "quest_progress"):
             if not isinstance(self.state.get(key), MutableMapping):
                 self.state[key] = {}
-        if not isinstance(self.state.get("xp", 0), int):
+        self.state.setdefault("xp", 0)
+        if not isinstance(self.state["xp"], int):
             raise QuestError("world XP must be an integer")
 
         self.definitions: dict[str, Mapping[str, Any]] = {}
