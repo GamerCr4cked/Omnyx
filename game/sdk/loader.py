@@ -253,8 +253,9 @@ def _parse_objects(
                 raise WorldError(f"{where}: facing must be up/down/left/right")
             target = data.get("to_map", "")
             if target:
-                if not isinstance(target, str):
-                    raise WorldError(f"{where}: to_map must be a map id")
+                from .manifest import ID_PATTERN
+                if not isinstance(target, str) or not ID_PATTERN.fullmatch(target):
+                    raise WorldError(f"{where}: to_map must be a valid map id")
                 target_path = world_path / "maps" / f"{target}.json"
                 if not target_path.exists():
                     raise WorldError(
