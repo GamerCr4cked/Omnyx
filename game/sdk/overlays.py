@@ -110,7 +110,7 @@ def _validate_overlay(raw: Any, where: str) -> None:
         label = f"{where}.collision[{index}]"
         if not isinstance(change, Mapping):
             raise WorldError(f"{label} must be an object")
-        _positive_rect(change, label)
+        _positive_rect(change, label, require_size=False)
         if change.get("value") not in (0, 1):
             raise WorldError(f"{label}.value must be 0 or 1")
     for index, change in enumerate(raw.get("decor", [])):
