@@ -38,11 +38,11 @@ What works today:
 - four enemy archetypes with chase, windup, leash and health bars, including a boss
 - companion auto-combat by stance, downed states, and revival
 - mana, spell `opens` tags (Emberlight burns brambles), hitstop, shake and damage numbers
-- Dream resource queue and safe anchor mutation foundation; Dream map entry/exit is still in progress
+- Dreamreach entry from the cottage bed, one working dream anchor that opens a source-world obstacle on waking, and session-persistent map mutations
 - Tether thresholds, nearest-target free autocast, sequential involuntary steps, and queued story hooks for later dialogue/stage systems
 - death fade and respawn at the last safe point
 - a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
-- 68 unit tests, including Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, and the party/mood suite
+- 69 unit tests, including a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, and the party/mood suite
 
 ---
 
