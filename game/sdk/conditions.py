@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from typing import Any
 
 _MISSING = object()
-_COMPARISON = re.compile(r"^(>=|<=|!=|>|<|=)\\s*(-?\\d+(?:\\.\\d+)?)$")
+_COMPARISON = re.compile(r"^(>=|<=|!=|>|<|=)\s*(-?\d+(?:\.\d+)?)$")
 
 
 def evaluate(
