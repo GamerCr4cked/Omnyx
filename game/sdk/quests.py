@@ -126,24 +126,37 @@ class QuestJournal:
             return False
 
         progress = self.state["quest_progress"][quest_id]
+        if not isinstance(progress, MutableMapping):
+            raise QuestError(f"quest '{quest_id}' progress must be an object")
+        next_step = int(progress.get("step", 0)) + 1
+        definition = self.definitions[quest_id]
+        completing = next_step >= len(definition["steps"])
+
+        # Validate the complete reward before changing progress, so a malformed
+        # reward cannot leave a quest half-completed.
+        reward: Mapping[str, Any] = {}
+        reward_flags: Mapping[str, Any] = {}
+        reward_xp = 0
+        if completing:
+            raw_reward = definition.get("reward", {})
+            if not isinstance(raw_reward, Mapping):
+                raise QuestError(f"quest '{quest_id}' reward must be an object")
+            reward = raw_reward
+            raw_flags = reward.get("flags", {})
+            if not isinstance(raw_flags, Mapping):
+                raise QuestError(f"quest '{quest_id}' reward flags must be an object")
+            reward_flags = raw_flags
+            reward_xp = reward.get("xp", 0)
+            if not isinstance(reward_xp, int) or reward_xp < 0:
+                raise QuestError(f"quest '{quest_id}' reward XP must be a non-negative integer")
+
         if choice is not None:
             progress["choices"].append(choice)
-        progress["step"] += 1
-
-        definition = self.definitions[quest_id]
-        if progress["step"] >= len(definition["steps"]):
+        progress["step"] = next_step
+        if completing:
             self.state["quests"][quest_id] = "done"
-            reward = definition.get("reward", {})
-            if not isinstance(reward, Mapping):
-                raise QuestError(f"quest '{quest_id}' reward must be an object")
-            flags = reward.get("flags", {})
-            if not isinstance(flags, Mapping):
-                raise QuestError(f"quest '{quest_id}' reward flags must be an object")
-            self.state["flags"].update(flags)
-            xp = reward.get("xp", 0)
-            if not isinstance(xp, int) or xp < 0:
-                raise QuestError(f"quest '{quest_id}' reward XP must be a non-negative integer")
-            self.state["xp"] += xp
+            self.state["flags"].update(reward_flags)
+            self.state["xp"] += reward_xp
         return True
 
     def _arc_value(self) -> float:
