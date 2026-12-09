@@ -130,5 +130,43 @@ class DreamAnchorTests(unittest.TestCase):
         self.assertNotIn("anchor_a", game_map.resolved)
 
 
+class DreamreachIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        from game.core.paths import WORLDS_DIR
+        from tests.support import boot_pygame
+        from game.sdk.loader import World
+        boot_pygame()
+        cls.world = World.open(WORLDS_DIR / "_template")
+
+    def test_cottage_dream_opens_the_source_world_anchor(self) -> None:
+        from game.runtime.world_scene import WorldScene
+        from tests.support import FakeApp
+
+        scene = WorldScene(
+            FakeApp(), self.world,
+            start_map="cottage", start_x=9, start_y=8,
+        )
+        scene.on_enter()
+        assert scene.player is not None
+
+        scene.player.place_at(3, 2, "down")
+        scene._sleep()
+        self.assertEqual(scene.map_id, "cottage_dream")
+        self.assertTrue(scene.player.dream.in_dream)
+
+        scene.player.place_at(8, 4, "left")
+        self.assertTrue(scene._try_dream_anchor())
+        self.assertEqual(scene.player.dream.current, 2)
+        self.assertEqual(len(scene.player.dream.pending_actions), 1)
+
+        scene.apply_dream_actions()
+        self.assertEqual(scene.map_id, "cottage")
+        self.assertFalse(scene.player.dream.in_dream)
+        self.assertFalse(scene.game_map.blocked(3, 8))
+        self.assertIn("rock_cottage", scene.game_map.resolved)
+        self.assertEqual(scene.player.tether.current, 99)
+
+
 if __name__ == "__main__":
     unittest.main()
