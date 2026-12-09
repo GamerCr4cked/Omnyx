@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` evaluates shared flag, item, mood and quest-state conditions. `game/sdk/dialogue.py` runs data-driven dialogue branches, conditional lines and choices, label jumps, flag writes, and text tokens without depending on pygame. The in-game dialogue presentation, portrait rendering, quests, NPCs, triggers, overlays and Stage sets remain unfinished. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` evaluates shared flag, item, mood and quest-state conditions. `game/sdk/dialogue.py` runs data-driven dialogue branches, conditional lines and choices, label jumps, flag writes, and text tokens without depending on pygame. `game/sdk/quests.py` tracks quest unlocks, active steps, step conditions, player choices, completion flags, and XP rewards. The in-game dialogue/quest presentation, portrait rendering, NPCs, triggers, overlays and Stage sets remain unfinished. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
 
 ---
 
