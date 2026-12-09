@@ -31,6 +31,9 @@
           "char": "fen",
           "dialogue": "greeting"
         }
+      ],
+      "objects_remove": [
+        "npc_guide_marker"
       ]
     },
     {
