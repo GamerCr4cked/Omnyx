@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M3):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. Dialogue, quests, NPCs, triggers, overlays, dream maps and Stage sets are specified but not implemented yet; they arrive with M4. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` now evaluates shared flag, item, mood and quest-state conditions, including nested `all`/`any`/`not` groups and numeric comparisons. Dialogue, quests, NPCs, triggers, overlays and Stage sets remain planned M4 work. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
 
 ---
 
@@ -64,7 +64,7 @@ Drop the folder into `worlds/` and the hub lists it. No registration step, no bu
 
 ---
 
-## 3. Map format
+## 3. Condition expressions\n\nThe SDK exposes `game.sdk.conditions.evaluate(condition, flags=..., items=..., moods=..., quests=...)`. Missing values and malformed expressions fail closed. Empty conditions match. Supported examples:\n\n```json\n{ "flags": { "exiled": true, "arc": ">1" } }\n{ "items": { "rope": ">=1" } }\n{ "moods": { "bram.trust": ">=3" } }\n{ "quests": { "side_well_witch": "done" } }\n{ "all": [{ "flags": { "exiled": true } }, { "not": { "flags": { "ending": true } } }] }\n```\n\nValues may be literals, numeric comparison strings (`>`, `>=`, `<`, `<=`, `=`, `!=`), or single-operator objects (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `exists`). `all`, `any`, and `not` compose nested expressions. The evaluator is independent of any particular world and is intended to be shared by dialogue, quests, triggers, and map overlays.\n\n---\n\n## 4. Map format
 
 ```json
 {
@@ -170,7 +170,7 @@ Worlds may add custom `data` to any object; the runtime passes it through untouc
 
 ---
 
-## 4. Character format
+## 5. Character format
 
 ```json
 {
@@ -207,7 +207,7 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 
 ---
 
-## 5. Dialogue format
+## 6. Dialogue format
 
 ```json
 {
@@ -250,7 +250,7 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 
 ---
 
-## 6. Quest and side-story format
+## 7. Quest and side-story format
 
 ```json
 {
@@ -277,7 +277,7 @@ Side stories **must not** be required by any main-story condition. This is enfor
 
 ---
 
-## 7. Map mutation
+## 8. Map mutation
 
 Maps change between arcs. Rather than duplicating a whole map, a world declares overlays:
 
@@ -303,7 +303,7 @@ This is how the world is allowed to visibly heal, burn, or rebuild without doubl
 
 ---
 
-## 8. Spells, enemies and items
+## 9. Spells, enemies and items
 
 Spells live in `spells/` and are listed for Ren in `world.json` under `spells_start`.
 
@@ -351,7 +351,7 @@ Items follow the same pattern: id, name, stack size, use effect, description. Ke
 
 ---
 
-## 9. Stage sets
+## 10. Stage sets
 
 A **stage set** is a folder of parallax layers plus slot metadata. Used by Stage-mode scenes (`SYSTEMS.md §9`).
 
