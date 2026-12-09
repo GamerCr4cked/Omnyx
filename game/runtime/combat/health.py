@@ -144,6 +144,8 @@ class Dream:
     def queue_action(self, action: DreamAction) -> bool:
         if not self.in_dream or not self.can_act():
             return False
+        if any(queued.anchor_id == action.anchor_id for queued in self.pending_actions):
+            return False
         if self.spend(action.cost):
             self.pending_actions.append(action)
             return True
