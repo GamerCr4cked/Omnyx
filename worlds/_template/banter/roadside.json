@@ -1,0 +1,14 @@
+{
+  "id": "roadside",
+  "text": "The path feels different today.",
+  "participants": [
+    "fen"
+  ],
+  "if": {
+    "flags": {
+      "guide_met": true
+    }
+  },
+  "cooldown": 120,
+  "weight": 2
+}
