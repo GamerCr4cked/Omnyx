@@ -246,9 +246,11 @@ class WorldScene(Scene):
         if self.dream_overlay_timer > 0.0:
             self.dream_overlay_timer = max(0.0, self.dream_overlay_timer - dt)
 
-        # Tether autowalk (hook at 60)
-        if self.autowalk_steps > 0 and not frozen:
-            self._process_autowalk(dt)
+        frozen = self.combat.hitstop > 0.0
+
+        # Tether autowalk (hook at 60). It must run after hitstop is known.
+        if self.autowalk_steps > 0 and not frozen and not self.fade.busy:
+            self._process_autowalk()
 
         if self.fade.busy:
             if self.fade.advance(dt):
@@ -257,8 +259,6 @@ class WorldScene(Scene):
                 else:
                     self._travel()
             return
-
-        frozen = self.combat.hitstop > 0.0
 
         if not frozen:
             # Sleep interaction on bed/campfire
@@ -278,7 +278,9 @@ class WorldScene(Scene):
             if self.app.input.hit(pygame.K_k, pygame.K_x):
                 self.combat.player_cast(self.player, self.party)
 
-            self.player.update(dt, self.app.input.axis(), self.game_map)
+            # An involuntary Tether step owns movement until its short sequence ends.
+            axis = (0, 0) if self.autowalk_steps > 0 else self.app.input.axis()
+            self.player.update(dt, axis, self.game_map)
             self.party.update(
                 dt, self.player, self.game_map,
                 instincts_enabled=not self.combat.in_combat,
@@ -337,22 +339,26 @@ class WorldScene(Scene):
         self.party_message = "You sleep. Dream refilled."
         self.party_message_timer = 2.5
 
-    def _process_autowalk(self, dt: float) -> None:
-        """Process autowalk from Tether hook (60 threshold)."""
+    def _process_autowalk(self) -> None:
+        """Advance the Tether hook one tile at a time without teleporting."""
         if self.autowalk_steps <= 0 or self.player is None or self.game_map is None:
             return
-        
+        if self.player.stepping:
+            return
+
         dx, dy = self.autowalk_dir
         target_x = self.player.tx + dx
         target_y = self.player.ty + dy
-        
+
         if self.game_map.blocked(target_x, target_y):
             self.autowalk_steps = 0
+            self.party_message = "The pull meets resistance."
+            self.party_message_timer = 2.0
             return
-        
+
         self.player.start_step(dx, dy)
         self.autowalk_steps -= 1
-        
+
         if self.autowalk_steps == 0:
             self.party_message = "You feel a tug..."
             self.party_message_timer = 2.0
@@ -390,19 +396,23 @@ class WorldScene(Scene):
             dx, dy = DIRECTIONS[self.player.facing]
             self.trigger_tether_autowalk((dx, dy))
         elif hook_name == "autocast":
-            # A spell casts itself at nearest enemy
-            if self.combat.cast_spell and self.combat.enemies:
-                self.party_message = "Your hand moves on its own..."
-                self.party_message_timer = 2.5
-                # The combat system will handle this
+            self.combat.autocast_nearest(self.player, self.party)
+            self.party_message = "Your hand moves on its own..."
+            self.party_message_timer = 2.5
         elif hook_name == "forced_line":
-            self.party_message = "Words leave your mouth unbidden."
+            # M4 dialogue consumes this event and supplies the authored line.
+            self.tether_hooks_pending.append(hook_name)
+            self.party_message = "Words gather before you can choose them."
             self.party_message_timer = 2.5
         elif hook_name == "possession":
-            self.party_message = "You are not in control."
+            # M6 stage sequences consume this event; never invent story movement.
+            self.tether_hooks_pending.append(hook_name)
+            self.party_message = "Something reaches for the reins."
             self.party_message_timer = 3.0
         elif hook_name == "scripted":
-            self.party_message = "Nature speaks through you."
+            # Scripted loss of control must be authored by the world, not random.
+            self.tether_hooks_pending.append(hook_name)
+            self.party_message = "Nature waits for a moment it has written."
             self.party_message_timer = 4.0
 
     def draw(self, canvas: pygame.Surface) -> None:
