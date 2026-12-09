@@ -16,7 +16,7 @@ class WorldValidationTests(unittest.TestCase):
         self.assertTrue(report.ok, "\n".join(report.errors))
         self.assertGreaterEqual(report.dialogue_count, 1)
         self.assertGreaterEqual(report.quest_count, 2)
-        self.assertGreaterEqual(report.banter_count, 1)
+        self.assertGreaterEqual(report.banter_count, 2)
         self.assertGreaterEqual(report.item_count, 1)
         self.assertGreaterEqual(report.overlay_count, 2)
 
