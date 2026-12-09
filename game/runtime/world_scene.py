@@ -16,9 +16,11 @@ from ..core.scene import Scene
 from ..sdk.loader import World
 from ..sdk.schema import MapObject
 from .actors.player import DIRECTION_ROWS, Player
+from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .grid import OPPOSITE, TILE
 from .map_loader import GameMap
 from .map_render import MapRenderer
+from .party import Party
 from .transitions import Fade
 
 RETURN_STACK_LIMIT = 32
@@ -26,13 +28,22 @@ LOCATION_TIME = 3.0
 LOCATION_FADE = 0.7
 HINT_TIME = 4.5
 
+MOOD_PANEL_W = 156
+MOOD_PANEL_H = 56
+MOOD_ROWS = (
+    ("trust", "TRUST", "gold", MOOD_JOIN_TRUST),
+    ("warmth", "WARM", "rose", None),
+    ("tension", "TENSE", "ember", MOOD_INSTINCT_TENSION),
+)
+
 
 class WorldScene(Scene):
     __slots__ = (
         "world", "atlas", "sheet", "camera", "fade",
-        "game_map", "renderer", "player", "return_stack",
-        "location_timer", "hint_timer", "pending_door", "map_id",
-        "_renderers", "_start_map", "_start_x", "_start_y", "_start_facing",
+        "game_map", "renderer", "player", "party", "return_stack",
+        "location_timer", "hint_timer", "party_message", "party_message_timer",
+        "pending_door", "map_id",
+        "_start_map", "_start_x", "_start_y", "_start_facing",
     )
 
     def __init__(
@@ -60,12 +71,14 @@ class WorldScene(Scene):
         self.game_map: GameMap | None = None
         self.renderer: MapRenderer | None = None
         self.player: Player | None = None
+        self.party = Party(world)
         self.return_stack: list[tuple[str, int, int, str]] = []
         self.location_timer = 0.0
         self.hint_timer = HINT_TIME
+        self.party_message = ""
+        self.party_message_timer = 0.0
         self.pending_door: MapObject | None = None
         self.map_id = ""
-        self._renderers: dict[str, MapRenderer] = {}
         self._start_map = start_map
         self._start_x = start_x
         self._start_y = start_y
@@ -112,10 +125,7 @@ class WorldScene(Scene):
         if facing not in DIRECTION_ROWS:
             facing = "down"
 
-        renderer = self._renderers.get(map_id)
-        if renderer is None:
-            renderer = MapRenderer(game_map, self.atlas)
-            self._renderers[map_id] = renderer
+        renderer = MapRenderer(game_map, self.atlas)
 
         self.map_id = map_id
         self.game_map = game_map
@@ -125,11 +135,16 @@ class WorldScene(Scene):
         else:
             self.player.place_at(tx, ty, facing)
 
+        self.party.on_map_enter(self.player, game_map, renderer)
         self.camera.set_bounds(game_map.pixel_width, game_map.pixel_height)
         self.camera.snap(self.player.centre_x, self.player.centre_y)
         self.location_timer = LOCATION_TIME
         self.pending_door = None
-        log.info("entered '%s' at (%d,%d) facing %s", map_id, tx, ty, facing)
+        companions = len(self.party.companions)
+        log.info(
+            "entered '%s' at (%d,%d) facing %s with %d companion%s",
+            map_id, tx, ty, facing, companions, "" if companions == 1 else "s",
+        )
 
     @staticmethod
     def _first_open(game_map: GameMap) -> tuple[int, int]:
@@ -177,13 +192,31 @@ class WorldScene(Scene):
             self.location_timer = max(0.0, self.location_timer - dt)
         if self.hint_timer > 0.0:
             self.hint_timer = max(0.0, self.hint_timer - dt)
+        if self.party_message_timer > 0.0:
+            self.party_message_timer = max(0.0, self.party_message_timer - dt)
 
         if self.fade.busy:
             if self.fade.advance(dt):
                 self._travel()
             return
 
+        if self.app.input.hit(pygame.K_e):
+            result = self.party.interact(self.player)
+            if result is not None:
+                _companion, _action, message = result
+                self.party_message = message
+                self.party_message_timer = 2.2
+        if self.app.input.hit(pygame.K_q):
+            held = self.party.toggle_hold()
+            self.party_message = "Party holds." if held else "Party follows."
+            self.party_message_timer = 2.0
+
         self.player.update(dt, self.app.input.axis(), self.game_map)
+        self.party.update(dt, self.player, self.game_map)
+        notice = self.party.take_notice()
+        if notice:
+            self.party_message = notice
+            self.party_message_timer = 2.2
         self.camera.follow(self.player.centre_x, self.player.centre_y, dt)
 
         if self.player.consume_arrival():
@@ -196,10 +229,46 @@ class WorldScene(Scene):
         canvas.fill(rgb("ink"))
         if self.renderer is not None:
             self.renderer.draw(canvas, self.camera.pixel_x, self.camera.pixel_y)
+
+        actors = list(self.party.actors())
         if self.player is not None:
-            self.player.draw(canvas, self.camera.pixel_x, self.camera.pixel_y)
+            actors.append(self.player)
+        for actor in sorted(actors, key=lambda item: item.sort_y):
+            actor.draw(canvas, self.camera.pixel_x, self.camera.pixel_y)
+
         self._draw_location(canvas)
+        self._draw_mood_panel(canvas)
         self.fade.draw(canvas)
+
+    def _draw_mood_panel(self, canvas: pygame.Surface) -> None:
+        companion = self.party.near
+        if companion is None:
+            return
+
+        panel = pygame.Surface((MOOD_PANEL_W, MOOD_PANEL_H), pygame.SRCALPHA)
+        panel.fill((11, 10, 16, 178))
+        pygame.draw.rect(panel, rgb("slate"), panel.get_rect(), 1)
+        name = self.app.font_dim.render(companion.definition.name.upper())
+        panel.blit(name, (8, 4))
+
+        y = 17
+        for key, label, colour, threshold in MOOD_ROWS:
+            panel.blit(self.app.font_dim.render(label), (8, y))
+            bar_x = 58
+            bar_w = MOOD_PANEL_W - bar_x - 22
+            pygame.draw.rect(panel, rgb("ink"), (bar_x, y + 2, bar_w, 6))
+            value = companion.mood(key)
+            if value > 0:
+                fill = max(2, bar_w * value // 10)
+                pygame.draw.rect(panel, rgb(colour), (bar_x, y + 2, fill, 6))
+            if threshold is not None:
+                tick = bar_x + bar_w * threshold // 10
+                pygame.draw.line(panel, rgb("bone"), (tick, y + 1), (tick, y + 8))
+            number = self.app.font_dim.render(str(value))
+            panel.blit(number, (MOOD_PANEL_W - 17, y))
+            y += 12
+
+        canvas.blit(panel, (8, 8))
 
     def _draw_location(self, canvas: pygame.Surface) -> None:
         if self.location_timer > 0.0 and self.game_map is not None:
@@ -217,12 +286,31 @@ class WorldScene(Scene):
 
         if self.hint_timer > 0.0:
             alpha = 255 if self.hint_timer > 0.8 else int(255 * self.hint_timer / 0.8)
-            hint = self.app.font_dim.render("WASD or arrows")
+            hint = self.app.font_dim.render("WASD / arrows   E ask   Q hold")
             pill = pygame.Surface((hint.get_width() + 12, 15), pygame.SRCALPHA)
             pill.fill((11, 10, 16, 145))
             pill.blit(hint, (6, 4))
             pill.set_alpha(alpha)
             canvas.blit(pill, (10, 337))
+
+        if self.party_message_timer > 0.0 and self.party_message:
+            label = self.app.font_dim.render(self.party_message)
+            pill = pygame.Surface((label.get_width() + 14, 16), pygame.SRCALPHA)
+            pill.fill((11, 10, 16, 190))
+            pill.blit(label, (7, 4))
+            alpha = 255
+            if self.party_message_timer < 0.5:
+                alpha = int(255 * self.party_message_timer / 0.5)
+            pill.set_alpha(alpha)
+            canvas.blit(pill, (320 - pill.get_width() // 2, 317))
+        elif self.player is not None:
+            prompt = self.party.interaction_label(self.player)
+            if prompt:
+                label = self.app.font_dim.render(prompt)
+                pill = pygame.Surface((label.get_width() + 14, 16), pygame.SRCALPHA)
+                pill.fill((11, 10, 16, 175))
+                pill.blit(label, (7, 4))
+                canvas.blit(pill, (320 - pill.get_width() // 2, 317))
 
     # -- debug ----------------------------------------------------------------
     def debug_lines(self) -> tuple[str, ...]:
@@ -233,4 +321,5 @@ class WorldScene(Scene):
             f"TILE {self.player.tx},{self.player.ty} {self.player.facing.upper()}",
             f"CAM {self.camera.pixel_x},{self.camera.pixel_y}",
             f"RETURN {len(self.return_stack)}",
+            *self.party.debug_lines(),
         )

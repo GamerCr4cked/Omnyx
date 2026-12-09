@@ -45,17 +45,17 @@ Follows the controlled actor with a smoothed lag (lerp factor `0.15`), snapped t
 
 ---
 
-## 3. Party follow
+## 3. Party — independent companions
 
-The party follows in a **snake** along the player's exact historical path.
+Companions are **people with their own lives**, not a chain of followers.
 
-- The player's tile history is stored in a ring buffer.
-- Companion *n* targets the position the player occupied *n × 2* tiles ago.
-- Companions move with the same 130 ms step, no pathfinding required — they walk where you walked.
-- If a companion is more than 8 tiles behind (e.g. after a cutscene teleport), they are warped to the correct slot.
+- Each companion has a **home tile** where they wait when not joined.
+- When not joined, they **wander** a few tiles around their home.
+- When **joined** (asked via `E`), they pathfind to the player using BFS and maintain their `follow_distance`.
+- If separated by more than 8 tiles (e.g. after a map transition), they **warp** to a free tile near the player.
 - Companions never block the player. The player can walk through them.
 
-This is deliberately cheap. It looks correct, it never fails to path, and it sells "we are a group" better than A* following does.
+This replaces the snake-trail approach. It allows companions to exist in the world before joining, and to be left behind when asked to stay.
 
 ---
 
@@ -66,9 +66,9 @@ Companions are **never directly controlled**. They run a small behaviour stack, 
 ```
 1. Scripted      — cutscene / forced behavior     (highest)
 2. Instinct      — automatic world interaction
-3. Combat        — engage, assist, retreat
-4. Follow        — return to snake slot
-5. Idle          — personality flavor           (lowest)
+3. Combat        — engage, assist, retreat         (M3)
+4. Follow        — pathfind to player when joined
+5. Idle          — personality flavor / wander    (lowest)
 ```
 
 ### Personality profiles
@@ -77,25 +77,51 @@ Each companion declares a profile in its data file; the runtime supplies the gen
 
 | Companion | Follow distance | Combat stance | Quirk |
 |---|---|---|---|
-| Fen | tight (2 tiles) | interceptor — steps between enemies and Ren | never wanders |
-| Mira | wide (5 tiles) | flanker — goes around, pounces | attracted to interactable objects; auto-returns |
-| Ysolde | behind (1 tile) | support — debuffs, decoys, heals | retreats from enemies; intervenes on low party HP |
-| Bram | ahead (3 tiles) | vanguard — charges first | refuses to path within 1 tile of an active Ren spell |
+| Fen | tight (2 tiles) | interceptor — steps between enemies and player | never wanders far |
+| Mira | wide (5 tiles) | flanker — goes around, pounces | attracted to climbable objects |
+| Ysolde | behind (1 tile) | support — debuffs, decoys, heals | retreats from enemies |
+| Bram | ahead (3 tiles) | vanguard — charges first | refuses to path near active spells |
 
 These values live in each character's JSON. The engine only understands the generic behaviors.
 
-### The one command
+### Commands (`E` and `Q`)
 
-The player has exactly one party command, bound to `Q`:
+`E` is context-sensitive near a companion:
 
-- **Hold** — companions gather around Ren and stop engaging.
-- **Engage** — companions are released to fight at will.
+- **Unjoined, trust below the threshold** — Ren talks. Talking raises trust by 1 on a 1-second cooldown; the prompt shows the current value (`trust 2/3`).
+- **Unjoined, trust at or above the threshold** — Ren asks them to join.
+- **Joined** — Ren asks them to stay. They become unjoined and that tile becomes their new home.
+
+`Q` is the party-wide command:
+
+- **Hold** — companions gather around the player and stop engaging.
+- **Engage** — companions are released to act at will.
 
 Default is Engage. Hold exists for stealth, puzzles, and pulling one enemy at a time.
 
 ---
 
-## 5. Instincts
+## 5. Mood meters
+
+Each companion carries three mood meters (0–10 default range) that worlds can use to gate interactions and vary behaviour:
+
+| Mood | Purpose |
+|---|---|
+| **trust** | Willingness to join (threshold 3) and use instincts (threshold 2) |
+| **warmth** | Romance / bond progression; used by Tether recovery in camp scenes |
+| **tension** | Stress / conflict; high tension (threshold 7) blocks instinct use |
+
+**Runtime effects:**
+- `can_join()` → `trust >= 3`
+- `will_use_instinct()` → `trust >= 2` AND `tension <= 7`
+- Talking to an unready companion grants +1 trust per second; using an instinct grants +1 trust and −1 tension.
+- The meters persist across map changes for the whole session and are drawn in a small panel whenever Ren stands next to a companion. The panel marks the join threshold on trust and the ceiling on tension.
+
+Worlds modify moods through dialogue choices, quest outcomes, and camp conversations. The runtime only stores, clamps, and exposes them — it does not decide what changes them. Full persistence arrives with saving in M5.
+
+---
+
+## 6. Instincts
 
 The mechanic that replaces character switching.
 

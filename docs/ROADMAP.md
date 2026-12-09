@@ -58,15 +58,22 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** it feels like a group, not a character with followers.
 
-- [ ] Snake-trail follow
-- [ ] Companion actor with per-character animation
-- [ ] Behaviour stack: follow → combat → instinct
-- [ ] The four personality profiles (Fen, Mira, Ysolde, Bram)
-- [ ] Instinct system: climb, scent, illusion, force, magic
-- [ ] Visual instinct feedback (icon, walk to object, animation)
-- [ ] `Q` hold/engage command
+- [x] Companion actor with per-character animation
+- [x] Behaviour stack: follow → instinct (combat in M3)
+- [x] The four personality profiles (Fen, Mira, Ysolde, Bram)
+- [x] Instinct system: climb, scent, illusion, force, magic
+- [x] Visual instinct feedback (icon, walk to object, animation)
+- [x] `Q` hold/engage command
+- [x] `E` ask to join/stay with mood-gated trust
+- [x] Mood meters (trust, warmth, tension) affecting behaviour
 
 **Done when:** four companions follow into a house, and Mira automatically climbs a ledge while Bram smashes a rock in the same room.
+
+**Built:** `game/runtime/party.py`, `game/runtime/actors/{actor,companion}.py`, `game/runtime/{pathfind,instincts}.py`, `game/sdk/characters.py`. Companions are ordinary actors placed by map data at authored home tiles. Unjoined, they wander around home; joined, they BFS-pathfind to Ren and warp only when the gap exceeds 8 tiles. `E` talks, asks to join, or asks to stay; trust gates the join and talking raises trust on a short cooldown. `Q` holds the party. Moods (`trust`, `warmth`, `tension`) are authored per character, drawn in a panel when Ren is near, and persist across map changes for the session. Instincts match object tags, walk the companion to the target, play a hop, then clear collision and swap in the object's `becomes` tile. `tools/make_art.py` now generates five 3×4 character sheets and five instinct icons; `_template` places all four companions and includes a breakable rock and a climbable fence.
+
+**Known cuts:** moods reset on relaunch — saving is M5, so only the session is persistent. Nothing but talking and instinct use changes a mood until the dialogue runtime lands in M4. Placeholder art only; no combat, damage or enemies yet.
+
+**Tests:** 37 unit tests total; 17 new party/mood tests cover placement, character profiles, independent following, warp separation, join/stay and the trust gate, mood clamping and thresholds, and instinct resolution.
 
 ---
 
@@ -268,7 +275,7 @@ This keeps the first release a single-player `.exe` that cannot be broken by a s
 ```
 M0  Scaffold            [x] done 2026-12-08
 M1  Runtime core        [x] done 2026-12-08
-M2  Party               [ ]
+M2  Party               [x] done 2026-12-09
 M3  Combat              [ ]
 M4  SDK                 [ ]
 M5  Hub + save          [ ]

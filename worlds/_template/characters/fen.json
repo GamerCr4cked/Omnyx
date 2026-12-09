@@ -1,0 +1,22 @@
+{
+  "id": "fen",
+  "name": "Fen",
+  "sprite": "fen.png",
+  "ai": {
+    "follow_distance": 2,
+    "stance": "interceptor"
+  },
+  "instinct": {
+    "type": "scent",
+    "range": 5,
+    "tags": [
+      "hidden",
+      "scent_trail"
+    ]
+  },
+  "moods": {
+    "trust": 6,
+    "warmth": 5,
+    "tension": 2
+  }
+}

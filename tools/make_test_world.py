@@ -78,6 +78,10 @@ class Builder:
             used.update(name for name in row if name)
         for row in self.decor:
             used.update(name for name in row if name)
+        for obj in self.objects:
+            becomes = obj.get("becomes")
+            if isinstance(becomes, str) and becomes:
+                used.add(becomes)
         unknown = used - set(atlas)
         if unknown:
             raise SystemExit(f"unknown tiles in {self.id}: {sorted(unknown)}")
@@ -315,6 +319,27 @@ def build_cottage(atlas: dict[str, int]) -> dict:
 
     b.deco_rect(6, 5, 3, 2, "rug")
 
+    # One obstacle each for the force and climb instincts.
+    b.set_decor(3, 8, "rock")
+    b.block(3, 8)
+    b.add(
+        "breakable", "rock_cottage", 3, 8,
+        tag="breakable", becomes="", removes_collision=True,
+    )
+
+    b.set_decor(14, 8, "fence_h")
+    b.block(14, 8)
+    b.add(
+        "climbable", "ledge_cottage", 14, 8,
+        tag="climbable", becomes="fence_broken", removes_collision=True,
+    )
+
+    # The four companions start here, each with their own spot.
+    b.add("companion", "npc_fen", 6, 8, char="fen", facing="right")
+    b.add("companion", "npc_ysolde", 7, 9, char="ysolde", facing="up")
+    b.add("companion", "npc_bram", 4, 9, char="bram", facing="right")
+    b.add("companion", "npc_mira", 12, 8, char="mira", facing="left")
+
     door_x = COTTAGE_W // 2
     b.block(door_x, COTTAGE_H - 1, 0)
     b.door("door_cottage_out", door_x, COTTAGE_H - 1)
@@ -358,6 +383,42 @@ def write_map(path: Path, data: dict) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+CHARACTERS = {
+    "fen": {
+        "id": "fen",
+        "name": "Fen",
+        "sprite": "fen.png",
+        "ai": {"follow_distance": 2, "stance": "interceptor"},
+        "instinct": {"type": "scent", "range": 5, "tags": ["hidden", "scent_trail"]},
+        "moods": {"trust": 6, "warmth": 5, "tension": 2},
+    },
+    "mira": {
+        "id": "mira",
+        "name": "Mira",
+        "sprite": "mira.png",
+        "ai": {"follow_distance": 5, "stance": "flanker"},
+        "instinct": {"type": "climb", "range": 3, "tags": ["climbable"]},
+        "moods": {"trust": 7, "warmth": 6, "tension": 1},
+    },
+    "ysolde": {
+        "id": "ysolde",
+        "name": "Ysolde",
+        "sprite": "ysolde.png",
+        "ai": {"follow_distance": 1, "stance": "support"},
+        "instinct": {"type": "illusion", "range": 4, "tags": ["false_wall", "concealed"]},
+        "moods": {"trust": 4, "warmth": 4, "tension": 4},
+    },
+    "bram": {
+        "id": "bram",
+        "name": "Bram",
+        "sprite": "bram.png",
+        "ai": {"follow_distance": 3, "stance": "vanguard"},
+        "instinct": {"type": "force", "range": 2, "tags": ["breakable", "barrier"]},
+        "moods": {"trust": 3, "warmth": 2, "tension": 5},
+    },
+}
+
+
 def main() -> int:
     if not ATLAS_META.exists():
         raise SystemExit("run tools/make_art.py first")
@@ -365,9 +426,15 @@ def main() -> int:
 
     maps_dir = WORLD_DIR / "maps"
     maps_dir.mkdir(parents=True, exist_ok=True)
+    characters_dir = WORLD_DIR / "characters"
+    characters_dir.mkdir(parents=True, exist_ok=True)
 
     write_map(maps_dir / "village.json", build_village(atlas))
     write_map(maps_dir / "cottage.json", build_cottage(atlas))
+    for character_id, character in CHARACTERS.items():
+        (characters_dir / f"{character_id}.json").write_text(
+            json.dumps(character, indent=2) + "\n", encoding="utf-8"
+        )
 
     manifest = {
         "id": "template",
@@ -383,7 +450,7 @@ def main() -> int:
         "start_y": 8,
         "start_facing": "down",
         "entry_story": "",
-        "characters": [],
+        "characters": list(CHARACTERS),
         "playable": "ren",
         "party_start": [],
         "asset_pack": "default",
@@ -397,6 +464,7 @@ def main() -> int:
     print(f"world -> {WORLD_DIR}")
     print(f"  village {VILLAGE_W}x{VILLAGE_H}")
     print(f"  cottage {COTTAGE_W}x{COTTAGE_H}")
+    print(f"  characters: {', '.join(CHARACTERS)}")
     return 0
 
 

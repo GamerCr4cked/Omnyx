@@ -92,7 +92,38 @@ class SpriteSheet:
         return self.image.subsurface(rect)
 
 
+class IconSet:
+    """A row of small named icons, used for instinct feedback."""
+
+    __slots__ = ("size", "columns", "image", "names")
+
+    def __init__(self, image_path: Path, meta_path: Path) -> None:
+        if not image_path.exists() or not meta_path.exists():
+            raise AssetError(f"icon sheet missing: {image_path}")
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.size = int(meta["size"])
+        self.columns = int(meta["columns"])
+        self.image = pygame.image.load(str(image_path)).convert_alpha()
+        self.names: dict[str, int] = {
+            str(name): int(index) for name, index in meta["icons"].items()
+        }
+
+    def get(self, name: str) -> pygame.Surface:
+        try:
+            index = self.names[name]
+        except KeyError as exc:
+            raise AssetError(f"unknown icon: {name}") from exc
+        rect = pygame.Rect(
+            (index % self.columns) * self.size,
+            (index // self.columns) * self.size,
+            self.size,
+            self.size,
+        )
+        return self.image.subsurface(rect)
+
+
 _DEFAULT_ATLAS: Atlas | None = None
+_DEFAULT_ICONS: IconSet | None = None
 
 
 def default_atlas() -> Atlas:
@@ -104,3 +135,13 @@ def default_atlas() -> Atlas:
             DEFAULT_ATLAS_DIR / "atlas.json",
         )
     return _DEFAULT_ATLAS
+
+
+def default_icons() -> IconSet:
+    global _DEFAULT_ICONS
+    if _DEFAULT_ICONS is None:
+        _DEFAULT_ICONS = IconSet(
+            DEFAULT_ATLAS_DIR / "icons.png",
+            DEFAULT_ATLAS_DIR / "icons.json",
+        )
+    return _DEFAULT_ICONS

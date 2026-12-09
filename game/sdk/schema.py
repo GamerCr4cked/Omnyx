@@ -57,6 +57,8 @@ class MapData:
     objects: list[MapObject]
     music: str = ""
     ambient: str = ""
+    instincts: bool = True
+    wander: bool = True
     source: Path | None = None
 
     @property
@@ -73,6 +75,22 @@ class MapData:
 
     def objects_of(self, kind: str) -> list[MapObject]:
         return [obj for obj in self.objects if obj.type == kind]
+
+
+@dataclass(frozen=True)
+class CharacterDef:
+    """One companion, reduced to the generic behaviour the runtime understands."""
+
+    id: str
+    name: str
+    sprite: str
+    follow_distance: int
+    stance: str
+    instinct: str
+    instinct_range: int
+    instinct_tags: tuple[str, ...]
+    moods: dict[str, tuple[int, int, int]] = field(default_factory=dict)  # name -> (default, min, max)
+    raw: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

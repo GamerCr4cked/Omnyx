@@ -184,11 +184,21 @@ Worlds may add custom `data` to any object; the runtime passes it through untouc
     "charge_enemies": true
   },
   "instinct": { "type": "force", "range": 2, "tags": ["breakable", "barrier"] },
+  "moods": {
+    "trust": 5,
+    "warmth": { "default": 4, "min": 0, "max": 10 },
+    "tension": 3
+  },
   "dialogue": { "voice": "gruff", "banter_rate": 0.4 }
 }
 ```
 
 The runtime reads `ai` and `instinct` as generic behaviours. It does not know that Bram is a swordsman — `stance: vanguard` and `instinct.type: force` are what matter.
+
+**Moods** (`trust`, `warmth`, `tension`) are simple integers with optional `min`/`max` overrides. They affect runtime behaviour:
+- `trust < 3` → companion refuses to join when asked
+- `trust < 2` or `tension > 7` → companion refuses to act on instincts
+Worlds modify moods through dialogue, quests, and camp scenes; the runtime only stores and clamps them.
 
 ---
 

@@ -134,6 +134,8 @@ class World:
             objects=objects,
             music=str(raw.get("music", "")),
             ambient=str(raw.get("ambient", "")),
+            instincts=bool(raw.get("instincts", True)),
+            wander=bool(raw.get("wander", True)),
             source=path,
         )
         self._maps[map_id] = data

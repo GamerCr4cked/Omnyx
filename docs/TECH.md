@@ -87,39 +87,29 @@ Omnyx/
       profiles.py
 
     runtime/
-      world_state.py       flags, inventory, party, time
+      world_state.py       flags, inventory, party, time (M5)
       map_loader.py
       map_render.py        pre-rendered layer surfaces
       grid.py              tile math, collision
       actors/
-        actor.py
+        actor.py           shared tile placement, stepping, drawing
         player.py
-        companion.py
-        enemy.py
-        follow.py          snake trail
-        ai.py              behaviour stack
-        instincts.py
-      combat/
-        attack.py
-        damage.py
-        health.py
-        projectiles.py
-      magic/
-        spell.py
-        effects.py
-      ui/
-        dialogue.py
-        banter.py
-        hud.py
-        menus.py
-        journal.py
+        companion.py       wander, follow, instinct state machine, moods
+        enemy.py           (M3)
+      party.py             current cast, join/stay/talk, mood state
+      pathfind.py          BFS path to a tile or object
+      instincts.py         tag matching and object resolution
+      combat/              (M3)
+      magic/               (M3)
+      ui/                  (M4)
       transitions.py
-      save.py
-      script.py            cutscene/trigger runner
+      save.py              (M5)
+      script.py            cutscene/trigger runner (M4)
 
     sdk/
       manifest.py          world.json parsing
       schema.py            dataclasses + defaults
+      characters.py        character sheets + mood definitions
       validate.py          the contract from CONTENT.md
       loader.py            world -> runtime objects
       conditions.py        flag expression evaluator
@@ -143,6 +133,7 @@ Omnyx/
     test_grid.py            grid math + camera
     test_maps.py            manifest, layers, doors, bad input
     test_movement.py        stepping, bump, repeat, door round-trip
+    test_party.py           companions, instincts, moods, join/stay
     test_runtime_isolation.py
     test_save.py            (M5)
     test_conditions.py      (M4)
@@ -173,7 +164,7 @@ Omnyx/
 poll input
   |
 update world state (fixed 1/60 step, repeat if behind)
-  |  player movement -> companions -> instincts -> actors -> combat -> triggers
+  |  player movement -> party commands -> companions -> instincts -> actors -> combat -> triggers
   |
 render (uncapped within vsync)
 ```
@@ -196,7 +187,7 @@ render (uncapped within vsync)
   "x": 20, "y": 18, "facing": "down",
   "flags": { "exiled": true, "arc": 2, "bram_trust": 3 },
   "items": { "rope": 2, "shard_memory_1": 1 },
-  "party": { "ren": { "hp": 80, "spells": ["emberlight"] }, "bram": { "trust": 3 } },
+  "party": { "ren": { "hp": 80, "spells": ["emberlight"] }, "bram": { "moods": { "trust": 3, "warmth": 2, "tension": 5 } } },
   "quests": { "side_well_witch": { "state": "done" } },
   "visited_maps": ["hollowbrook", "hollowbrook_house"]
 }
@@ -256,6 +247,7 @@ Ship as `Omnyx/` with `Omnyx.exe` inside, plus a `.zip`. An optional onefile bui
 ## 9. Testing
 
 - **Unit:** grid math, camera clamping, manifest/map validation, condition evaluation, save round-trip, validator rules.
+- **Party:** independent placement, join/stay/talk trust gate, mood clamping and instinct thresholds, pathfinding, and instinct resolution against map objects.
 - **Isolation:** a test that fails if `game/runtime/**` contains a world id, character name, or other world-specific string.
 - **Door round-trip:** a scripted walk from the village into the cottage and back, asserting the return stack and landing tiles.
 - **Smoke:** boot the `_template` world, walk 20 tiles, enter a door, save, reload, verify state (save part arrives in M5).

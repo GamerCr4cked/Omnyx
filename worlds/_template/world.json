@@ -12,7 +12,12 @@
   "start_y": 8,
   "start_facing": "down",
   "entry_story": "",
-  "characters": [],
+  "characters": [
+    "fen",
+    "mira",
+    "ysolde",
+    "bram"
+  ],
   "playable": "ren",
   "party_start": [],
   "asset_pack": "default",

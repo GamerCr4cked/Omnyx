@@ -20,9 +20,13 @@ def boot_pygame() -> None:
 class FakeInput:
     def __init__(self) -> None:
         self.axis_value = (0, 0)
+        self.hit_keys: set[int] = set()
 
     def axis(self) -> tuple[int, int]:
         return self.axis_value
+
+    def hit(self, *keys: int) -> bool:
+        return any(key in self.hit_keys for key in keys)
 
 
 class FakeApp:

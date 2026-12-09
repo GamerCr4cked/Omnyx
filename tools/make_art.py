@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import random
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -275,6 +276,27 @@ def t_fence_h() -> Image.Image:
     return img
 
 
+def t_fence_broken() -> Image.Image:
+    img = new_tile()
+    d = ImageDraw.Draw(img)
+    for y in (15, 23):
+        d.rectangle([0, y, 10, y + 2], fill=solid("wood"))
+        d.line([(0, y), (10, y)], fill=solid("plank"))
+        d.line([(0, y + 2), (10, y + 2)], fill=shade("bark", "ink", 0.25))
+        d.rectangle([21, y, TILE - 1, y + 2], fill=solid("wood"))
+        d.line([(21, y), (TILE - 1, y)], fill=solid("plank"))
+        d.line([(21, y + 2), (TILE - 1, y + 2)], fill=shade("bark", "ink", 0.25))
+        d.line([(10, y), (13, y - 2)], fill=solid("bark"))
+        d.line([(18, y - 2), (21, y)], fill=solid("bark"))
+    for x in (2, 26):
+        d.rectangle([x, 11, x + 3, 30], fill=solid("bark"))
+        d.line([(x, 12), (x, 29)], fill=solid("wood"))
+        d.line([(x, 11), (x + 3, 11)], fill=solid("plank"))
+    for x, y in ((13, 29), (17, 28), (15, 31)):
+        d.line([(x, y), (x + 2, y - 2)], fill=shade("wood", "plank", 0.4))
+    return img
+
+
 def t_wall_ext() -> Image.Image:
     img = new_tile()
     d = ImageDraw.Draw(img)
@@ -498,6 +520,7 @@ TILES = (
     ("rock", t_rock),
     ("flower", t_flower),
     ("fence_h", t_fence_h),
+    ("fence_broken", t_fence_broken),
     ("wall_ext", t_wall_ext),
     ("roof", t_roof),
     ("wall_int", t_wall_int),
@@ -525,110 +548,187 @@ def _spans(d, spans, colour) -> None:
         _rect(d, x, y, w, 1, colour)
 
 
-def _ren_body(d: ImageDraw.ImageDraw, frame: int) -> None:
+@dataclass(frozen=True)
+class Look:
+    """Everything that makes one generated character read as themselves."""
+
+    cloak: str
+    dark: str
+    trim: str
+    accent: str
+    hair: str
+    highlight: str
+    detail: str
+
+
+LOOKS: dict[str, Look] = {
+    "ren": Look("sea", "night", "gold", "ember", "bark", "mist", "hood"),
+    "fen": Look("fern", "moss", "leaf", "honey", "bark", "leaf", "feather"),
+    "mira": Look("rose", "blood", "gold", "honey", "flame", "honey", "ears"),
+    "ysolde": Look("mist", "stone", "ice", "white", "silver", "ice", "longhair"),
+    "bram": Look("stone", "slate", "ember", "flame", "bark", "mist", "beard"),
+}
+
+
+def _ren_body(d: ImageDraw.ImageDraw, frame: int, look: Look) -> None:
     """Shared robe, shoulders and feet for every facing."""
     boot_left = 25 if frame == 1 else 26
     boot_right = 26 if frame == 1 else 25
-    _rect(d, 11, boot_left, 4, 3, shade("bark", "ink", 0.35))
-    _rect(d, 17, boot_right, 4, 3, shade("bark", "ink", 0.35))
-    d.point((11, boot_left), fill=solid("bark"))
-    d.point((17, boot_right), fill=solid("bark"))
+    _rect(d, 11, boot_left, 4, 3, shade(look.hair, "ink", 0.35))
+    _rect(d, 17, boot_right, 4, 3, shade(look.hair, "ink", 0.35))
+    d.point((11, boot_left), fill=solid(look.hair))
+    d.point((17, boot_right), fill=solid(look.hair))
 
     spans = (
         (13, 11, 10), (14, 11, 10), (15, 10, 12), (16, 10, 12), (17, 10, 12),
         (18, 9, 14), (19, 9, 14), (20, 9, 14), (21, 9, 14),
         (22, 8, 16), (23, 8, 16), (24, 8, 16), (25, 7, 18),
     )
-    _spans(d, spans, solid("sea"))
+    _spans(d, spans, solid(look.cloak))
     for y, x, w in spans:
-        d.point((x, y), fill=solid("night"))
-        d.point((x + w - 1, y), fill=solid("night"))
-    _rect(d, 13, 15, 6, 10, shade("sea", "night", 0.45))
-    _rect(d, 10, 18, 12, 1, solid("gold"))
-    _rect(d, 15, 18, 2, 1, solid("ember"))
-    _rect(d, 7, 25, 18, 1, solid("gold"))
-    _rect(d, 9, 12, 14, 3, shade("sea", "night", 0.2))
-    _rect(d, 15, 13, 2, 2, solid("gold"))
-    d.point((15, 13), fill=solid("honey"))
+        d.point((x, y), fill=solid(look.dark))
+        d.point((x + w - 1, y), fill=solid(look.dark))
+    _rect(d, 13, 15, 6, 10, shade(look.cloak, look.dark, 0.45))
+    _rect(d, 10, 18, 12, 1, solid(look.trim))
+    _rect(d, 15, 18, 2, 1, solid(look.accent))
+    _rect(d, 7, 25, 18, 1, solid(look.trim))
+    _rect(d, 9, 12, 14, 3, shade(look.cloak, look.dark, 0.2))
+    _rect(d, 15, 13, 2, 2, solid(look.trim))
+    d.point((15, 13), fill=solid(look.accent))
 
 
-def _ren_down(frame: int) -> Image.Image:
+def _accessory_down(d: ImageDraw.ImageDraw, look: Look) -> None:
+    if look.detail == "feather":
+        d.polygon([(21, 2), (24, 4), (21, 7)], fill=solid(look.trim))
+        d.line([(21, 3), (23, 4)], fill=solid(look.accent))
+    elif look.detail == "ears":
+        d.polygon([(11, 5), (12, 1), (15, 4)], fill=solid(look.hair))
+        d.polygon([(17, 4), (20, 1), (21, 5)], fill=solid(look.hair))
+        d.point((13, 3), fill=solid(look.accent))
+        d.point((19, 3), fill=solid(look.accent))
+    elif look.detail == "longhair":
+        _rect(d, 9, 6, 2, 7, solid(look.hair))
+        _rect(d, 21, 6, 2, 7, solid(look.hair))
+        d.point((10, 8), fill=solid(look.highlight))
+        d.point((21, 9), fill=solid(look.highlight))
+    elif look.detail == "beard":
+        _rect(d, 13, 11, 6, 2, solid(look.hair))
+        _rect(d, 12, 12, 1, 1, solid(look.hair))
+        _rect(d, 19, 12, 1, 1, solid(look.hair))
+        _rect(d, 7, 14, 3, 2, solid(look.trim))
+        _rect(d, 22, 14, 3, 2, solid(look.trim))
+
+
+def _accessory_up(d: ImageDraw.ImageDraw, look: Look) -> None:
+    if look.detail == "feather":
+        d.polygon([(21, 2), (24, 4), (21, 7)], fill=solid(look.trim))
+    elif look.detail == "ears":
+        d.polygon([(11, 5), (12, 1), (15, 4)], fill=solid(look.hair))
+        d.polygon([(17, 4), (20, 1), (21, 5)], fill=solid(look.hair))
+    elif look.detail == "longhair":
+        _rect(d, 10, 5, 12, 8, solid(look.hair))
+        _rect(d, 14, 6, 4, 6, shade(look.hair, look.cloak, 0.3))
+    elif look.detail == "beard":
+        _rect(d, 12, 11, 8, 2, solid(look.hair))
+        _rect(d, 7, 14, 3, 2, solid(look.trim))
+        _rect(d, 22, 14, 3, 2, solid(look.trim))
+
+
+def _accessory_left(d: ImageDraw.ImageDraw, look: Look) -> None:
+    if look.detail == "feather":
+        d.polygon([(17, 2), (20, 4), (17, 7)], fill=solid(look.trim))
+    elif look.detail == "ears":
+        d.polygon([(12, 5), (13, 1), (16, 4)], fill=solid(look.hair))
+    elif look.detail == "longhair":
+        _rect(d, 12, 6, 2, 8, solid(look.hair))
+    elif look.detail == "beard":
+        _rect(d, 10, 11, 4, 2, solid(look.hair))
+        _rect(d, 8, 14, 3, 2, solid(look.trim))
+
+
+def _ren_down(frame: int, look: Look) -> Image.Image:
     img = new_tile()
     d = ImageDraw.Draw(img)
     d.ellipse([9, 27, 22, 31], fill=solid("ink", 70))
-    _ren_body(d, frame)
+    _ren_body(d, frame, look)
 
     hood = (
         (1, 15, 2), (2, 14, 4), (3, 13, 6), (4, 12, 8), (5, 12, 8),
         (6, 11, 10), (7, 11, 10), (8, 11, 10), (9, 11, 10), (10, 11, 10),
         (11, 11, 10), (12, 12, 8), (13, 12, 8),
     )
-    _spans(d, hood, solid("sea"))
-    _rect(d, 11, 6, 1, 6, shade("sea", "night", 0.35))
-    _rect(d, 20, 6, 1, 6, shade("sea", "night", 0.35))
-    _rect(d, 12, 4, 8, 1, shade("sea", "mist", 0.2))
+    _spans(d, hood, solid(look.cloak))
+    _rect(d, 11, 6, 1, 6, shade(look.cloak, look.dark, 0.35))
+    _rect(d, 20, 6, 1, 6, shade(look.cloak, look.dark, 0.35))
+    _rect(d, 12, 4, 8, 1, shade(look.cloak, look.highlight, 0.2))
 
     face = (
         (6, 13, 6), (7, 12, 8), (8, 12, 8), (9, 12, 8),
         (10, 12, 8), (11, 13, 6), (12, 14, 4),
     )
     _spans(d, face, solid("skin"))
-    _rect(d, 12, 5, 8, 1, solid("bark"))
-    _rect(d, 12, 6, 2, 1, solid("bark"))
-    _rect(d, 18, 6, 2, 1, solid("bark"))
+    _rect(d, 12, 5, 8, 1, solid(look.hair))
+    _rect(d, 12, 6, 2, 1, solid(look.hair))
+    _rect(d, 18, 6, 2, 1, solid(look.hair))
     d.point((14, 8), fill=solid("ink"))
     d.point((17, 8), fill=solid("ink"))
     d.point((15, 10), fill=shade("skin", "skin_shade", 0.5))
     _rect(d, 15, 11, 2, 1, shade("skin_shade", "ink", 0.35))
     _rect(d, 14, 12, 4, 1, solid("skin_shade"))
+
+    if look.detail == "beard":
+        _rect(d, 13, 12, 6, 1, shade(look.hair, "ink", 0.15))
+        _rect(d, 14, 13, 4, 1, solid(look.hair))
+    _accessory_down(d, look)
     return img
 
 
-def _ren_up(frame: int) -> Image.Image:
+def _ren_up(frame: int, look: Look) -> Image.Image:
     img = new_tile()
     d = ImageDraw.Draw(img)
     d.ellipse([9, 27, 22, 31], fill=solid("ink", 70))
-    _ren_body(d, frame)
+    _ren_body(d, frame, look)
 
     hood = (
         (1, 15, 2), (2, 14, 4), (3, 13, 6), (4, 12, 8), (5, 12, 8),
         (6, 11, 10), (7, 11, 10), (8, 11, 10), (9, 11, 10), (10, 11, 10),
         (11, 11, 10), (12, 12, 8), (13, 12, 8),
     )
-    _spans(d, hood, solid("sea"))
-    _rect(d, 12, 4, 8, 1, shade("sea", "mist", 0.2))
-    _rect(d, 15, 5, 2, 7, shade("sea", "night", 0.4))
-    _rect(d, 11, 5, 1, 7, shade("sea", "night", 0.3))
-    _rect(d, 20, 5, 1, 7, shade("sea", "night", 0.3))
-    _rect(d, 12, 12, 8, 1, solid("gold"))
-    _rect(d, 15, 12, 2, 1, solid("ember"))
+    _spans(d, hood, solid(look.cloak))
+    _rect(d, 12, 4, 8, 1, shade(look.cloak, look.highlight, 0.2))
+    _rect(d, 15, 5, 2, 7, shade(look.cloak, look.dark, 0.4))
+    _rect(d, 11, 5, 1, 7, shade(look.cloak, look.dark, 0.3))
+    _rect(d, 20, 5, 1, 7, shade(look.cloak, look.dark, 0.3))
+    _rect(d, 12, 12, 8, 1, solid(look.trim))
+    _rect(d, 15, 12, 2, 1, solid(look.accent))
+    _accessory_up(d, look)
     return img
 
 
-def _ren_left(frame: int) -> Image.Image:
+def _ren_left(frame: int, look: Look) -> Image.Image:
     img = new_tile()
     d = ImageDraw.Draw(img)
     d.ellipse([9, 27, 22, 31], fill=solid("ink", 70))
 
     front_boot = 25 if frame == 1 else 26
     back_boot = 26 if frame == 1 else 25
-    _rect(d, 8, front_boot, 4, 3, shade("bark", "ink", 0.35))
-    _rect(d, 16, back_boot, 4, 3, shade("bark", "ink", 0.35))
+    _rect(d, 8, front_boot, 4, 3, shade(look.hair, "ink", 0.35))
+    _rect(d, 16, back_boot, 4, 3, shade(look.hair, "ink", 0.35))
 
     spans = (
         (13, 12, 9), (14, 11, 11), (15, 11, 10), (16, 11, 10), (17, 11, 10),
         (18, 10, 12), (19, 10, 12), (20, 10, 12), (21, 10, 12), (22, 10, 12),
         (23, 9, 14), (24, 9, 14), (25, 9, 14),
     )
-    _spans(d, spans, solid("sea"))
+    _spans(d, spans, solid(look.cloak))
     for y, x, w in spans:
-        d.point((x, y), fill=solid("night"))
-        d.point((x + w - 1, y), fill=solid("night"))
-    _rect(d, 9, 25, 14, 1, solid("gold"))
-    _rect(d, 10, 18, 12, 1, solid("gold"))
-    d.point((14, 18), fill=solid("ember"))
-    _rect(d, 11, 12, 11, 3, shade("sea", "night", 0.2))
-    _rect(d, 8, 16, 4, 5, shade("sea", "night", 0.05))
+        d.point((x, y), fill=solid(look.dark))
+        d.point((x + w - 1, y), fill=solid(look.dark))
+    _rect(d, 9, 25, 14, 1, solid(look.trim))
+    _rect(d, 10, 18, 12, 1, solid(look.trim))
+    d.point((14, 18), fill=solid(look.accent))
+    _rect(d, 11, 12, 11, 3, shade(look.cloak, look.dark, 0.2))
+    _rect(d, 8, 16, 4, 5, shade(look.cloak, look.dark, 0.05))
     _rect(d, 8, 20, 3, 2, solid("skin"))
     _rect(d, 8, 21, 3, 1, solid("skin_shade"))
 
@@ -637,9 +737,9 @@ def _ren_left(frame: int) -> Image.Image:
         (6, 12, 9), (7, 12, 9), (8, 12, 9), (9, 12, 9), (10, 12, 9),
         (11, 12, 9), (12, 13, 7), (13, 13, 7),
     )
-    _spans(d, hood, solid("sea"))
-    d.point((18, 4), fill=shade("sea", "mist", 0.25))
-    _rect(d, 12, 5, 6, 1, shade("sea", "night", 0.35))
+    _spans(d, hood, solid(look.cloak))
+    d.point((18, 4), fill=shade(look.cloak, look.highlight, 0.25))
+    _rect(d, 12, 5, 6, 1, shade(look.cloak, look.dark, 0.35))
 
     face = (
         (6, 12, 4), (7, 11, 5), (8, 10, 6), (9, 10, 6),
@@ -647,30 +747,108 @@ def _ren_left(frame: int) -> Image.Image:
     )
     _spans(d, face, solid("skin"))
     d.point((9, 9), fill=solid("skin"))
-    _rect(d, 13, 5, 3, 1, solid("bark"))
-    _rect(d, 12, 6, 3, 1, solid("bark"))
+    _rect(d, 13, 5, 3, 1, solid(look.hair))
+    _rect(d, 12, 6, 3, 1, solid(look.hair))
     d.point((11, 8), fill=solid("ink"))
     d.point((14, 10), fill=shade("skin_shade", "ink", 0.3))
     _rect(d, 12, 11, 2, 1, solid("skin_shade"))
+    _accessory_left(d, look)
     return img
 
 
-def make_ren_sheet() -> Image.Image:
+def make_character_sheet(look: Look) -> Image.Image:
     sheet = Image.new("RGBA", (TILE * 3, TILE * 4), (0, 0, 0, 0))
     rows = (
-        [_ren_down(0), _ren_down(1), _ren_down(2)],
-        [_ren_left(0), _ren_left(1), _ren_left(2)],
+        [_ren_down(0, look), _ren_down(1, look), _ren_down(2, look)],
+        [_ren_left(0, look), _ren_left(1, look), _ren_left(2, look)],
         [
-            _ren_left(0).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
-            _ren_left(1).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
-            _ren_left(2).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+            _ren_left(0, look).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+            _ren_left(1, look).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+            _ren_left(2, look).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
         ],
-        [_ren_up(0), _ren_up(1), _ren_up(2)],
+        [_ren_up(0, look), _ren_up(1, look), _ren_up(2, look)],
     )
     for row, frames in enumerate(rows):
         for column, frame in enumerate(frames):
             sheet.paste(frame, (column * TILE, row * TILE))
     return sheet
+
+
+# ----------------------------------------------------------------- icons -----
+
+ICON = 16
+
+
+def new_icon() -> Image.Image:
+    return Image.new("RGBA", (ICON, ICON), (0, 0, 0, 0))
+
+
+def icon_climb() -> Image.Image:
+    img = new_icon()
+    d = ImageDraw.Draw(img)
+    for x, y in ((1, 11), (6, 8), (11, 5)):
+        d.rectangle([x, y, x + 4, 14], fill=shade("stone", "silver", 0.2))
+        d.line([(x, y), (x + 4, y)], fill=shade("stone", "mist", 0.35))
+        d.line([(x, y + 1), (x, 14)], fill=shade("stone", "slate", 0.35))
+    d.line([(8, 6), (8, 2)], fill=solid("leaf"))
+    d.line([(8, 2), (6, 4)], fill=solid("leaf"))
+    d.line([(8, 2), (10, 4)], fill=solid("leaf"))
+    return img
+
+
+def icon_scent() -> Image.Image:
+    img = new_icon()
+    d = ImageDraw.Draw(img)
+    d.ellipse([1, 6, 4, 9], fill=solid("leaf"))
+    for radius, colour in ((3, "fern"), (5, "leaf"), (7, "honey")):
+        d.arc([4 - radius, 8 - radius, 4 + radius, 8 + radius], -55, 55, fill=solid(colour))
+    d.point((3, 5), fill=solid("bone"))
+    return img
+
+
+def icon_illusion() -> Image.Image:
+    img = new_icon()
+    d = ImageDraw.Draw(img)
+    d.polygon([(1, 8), (8, 3), (15, 8), (8, 13)], fill=shade("sea", "ice", 0.25))
+    d.polygon([(3, 8), (8, 5), (13, 8), (8, 11)], fill=solid("ice"))
+    d.ellipse([6, 6, 10, 10], fill=solid("night"))
+    d.point((7, 7), fill=solid("white"))
+    d.point((2, 4), fill=solid("silver"))
+    return img
+
+
+def icon_force() -> Image.Image:
+    img = new_icon()
+    d = ImageDraw.Draw(img)
+    for x0, y0, x1, y1 in (
+        (8, 1, 8, 6), (8, 10, 8, 15), (1, 8, 6, 8), (10, 8, 15, 8),
+        (3, 3, 6, 6), (10, 10, 13, 13), (13, 3, 10, 6), (6, 10, 3, 13),
+    ):
+        d.line([(x0, y0), (x1, y1)], fill=solid("ember"))
+    d.rectangle([6, 6, 9, 9], fill=solid("flame"))
+    d.point((8, 7), fill=solid("honey"))
+    return img
+
+
+def icon_magic() -> Image.Image:
+    img = new_icon()
+    d = ImageDraw.Draw(img)
+    d.polygon([(8, 1), (10, 6), (15, 8), (10, 10), (8, 15), (6, 10), (1, 8), (6, 6)],
+              fill=solid("gold"))
+    d.polygon([(8, 4), (9, 7), (12, 8), (9, 9), (8, 12), (7, 9), (4, 8), (7, 7)],
+              fill=solid("honey"))
+    d.point((13, 3), fill=solid("ice"))
+    d.point((3, 12), fill=solid("rose"))
+    return img
+
+
+ICONS = (
+    ("climb", icon_climb),
+    ("scent", icon_scent),
+    ("illusion", icon_illusion),
+    ("force", icon_force),
+    ("magic", icon_magic),
+)
 
 
 # ------------------------------------------------------------------ build ----
@@ -696,16 +874,29 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    sheet = make_ren_sheet()
-    sheet.save(OUT_DIR / "ren.png")
-    (OUT_DIR / "ren.json").write_text(
+    for name, look in LOOKS.items():
+        make_character_sheet(look).save(OUT_DIR / f"{name}.png")
+
+    sheet_meta = {
+        "frame": [TILE, TILE],
+        "columns": 3,
+        "rows": 4,
+        "directions": ["down", "left", "right", "up"],
+    }
+    for name in LOOKS:
+        (OUT_DIR / f"{name}.json").write_text(
+            json.dumps(sheet_meta, indent=2) + "\n", encoding="utf-8"
+        )
+
+    icon_sheet = Image.new("RGBA", (ICON * len(ICONS), ICON), (0, 0, 0, 0))
+    icon_index: dict[str, int] = {}
+    for index, (name, painter) in enumerate(ICONS):
+        icon_index[name] = index
+        icon_sheet.paste(painter(), (index * ICON, 0))
+    icon_sheet.save(OUT_DIR / "icons.png")
+    (OUT_DIR / "icons.json").write_text(
         json.dumps(
-            {
-                "frame": [TILE, TILE],
-                "columns": 3,
-                "rows": 4,
-                "directions": ["down", "left", "right", "up"],
-            },
+            {"size": ICON, "columns": len(ICONS), "rows": 1, "icons": icon_index},
             indent=2,
         )
         + "\n",
@@ -713,7 +904,8 @@ def main() -> int:
     )
 
     print(f"atlas: {len(TILES)} tiles, {COLUMNS}x{rows} grid -> {OUT_DIR / 'atlas.png'}")
-    print(f"ren:   3x4 frames -> {OUT_DIR / 'ren.png'}")
+    print(f"chars: {len(LOOKS)} sheets -> {', '.join(LOOKS)}")
+    print(f"icons: {len(ICONS)} instinct icons -> {OUT_DIR / 'icons.png'}")
     return 0
 
 

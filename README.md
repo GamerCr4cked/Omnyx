@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M1 complete — runtime core. A window opens on a walkable test world; Exile content has not started.
+**Phase:** M2 complete — the party. Four companions live on the map, follow independently, earn trust through conversation, and use their instincts on the world. Exile content has not started.
 
 | | |
 |---|---|
@@ -30,8 +30,12 @@ What works today:
 - camera follow with clamping and centring on small maps
 - map loading and validation, pre-rendered ground/decor layers
 - doors with fade transitions and a return stack
+- four AI companions with independent wander/follow, not a snake trail
+- mood meters — trust, warmth, tension — that gate joining and instincts
+- `E` to talk, ask to join, or ask to stay; `Q` to hold the party
+- five instincts (climb, scent, illusion, force, magic) that mutate map objects
 - a generated placeholder atlas and a test village + cottage (`worlds/_template`)
-- 20 unit tests, including a scripted door round-trip
+- 37 unit tests, including a scripted door round-trip and the party/mood suite
 
 ---
 
@@ -68,7 +72,7 @@ python tools\make_test_world.py
 python main.py
 ```
 
-Walk out of the cottage and around the village. Arrows or WASD; no mouse.
+Walk out of the cottage and around the village. Arrows or WASD; no mouse. `E` talks to a companion, asks them to join, or asks them to stay; `Q` holds the party in place.
 
 Run the tests:
 

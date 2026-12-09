@@ -1,0 +1,21 @@
+{
+  "id": "mira",
+  "name": "Mira",
+  "sprite": "mira.png",
+  "ai": {
+    "follow_distance": 5,
+    "stance": "flanker"
+  },
+  "instinct": {
+    "type": "climb",
+    "range": 3,
+    "tags": [
+      "climbable"
+    ]
+  },
+  "moods": {
+    "trust": 7,
+    "warmth": 6,
+    "tension": 1
+  }
+}

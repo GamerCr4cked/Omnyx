@@ -15,10 +15,11 @@ from .map_loader import GameMap
 
 
 class MapRenderer:
-    __slots__ = ("game_map", "surface")
+    __slots__ = ("game_map", "atlas", "surface")
 
     def __init__(self, game_map: GameMap, atlas: Atlas) -> None:
         self.game_map = game_map
+        self.atlas = atlas
         data = game_map.data
 
         self.surface = pygame.Surface(
@@ -52,6 +53,29 @@ class MapRenderer:
         log.debug(
             "map render '%s': %dx%d px", data.id, self.surface.get_width(), self.surface.get_height()
         )
+
+    def redraw_tile(self, tx: int, ty: int) -> None:
+        """Repaint one tile after an object mutates."""
+        game_map = self.game_map
+        if not game_map.in_bounds(tx, ty):
+            return
+        palette = game_map.data.palette
+        index = ty * game_map.width + tx
+        rect = pygame.Rect(tx * TILE, ty * TILE, TILE, TILE)
+        self.surface.fill((0, 0, 0, 0), rect)
+
+        ground = game_map.data.ground[index]
+        if ground >= 0:
+            self.surface.blit(self.atlas.tile(palette[ground]), rect.topleft)
+
+        decor = game_map.decor_value(tx, ty)
+        if decor >= 0:
+            self.surface.blit(self.atlas.tile(palette[decor]), rect.topleft)
+
+        door = game_map.door_at(tx, ty)
+        if door is not None:
+            self.surface.blit(self.atlas.tile("door"), rect.topleft)
+        log.debug("map render '%s': patched (%d,%d)", game_map.data.id, tx, ty)
 
     def draw(self, canvas: pygame.Surface, cam_x: int, cam_y: int) -> None:
         canvas.blit(self.surface, (-cam_x, -cam_y))
