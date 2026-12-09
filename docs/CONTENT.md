@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` now evaluates shared flag, item, mood and quest-state conditions, including nested `all`/`any`/`not` groups and numeric comparisons. Dialogue, quests, NPCs, triggers, overlays and Stage sets remain planned M4 work. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
+**Implementation status (M4 foundation):** manifest loading, maps, palettes, layers, collision, `spawn`, `door`, companions, instincts, moods, combat, enemies and spells are live. `game/sdk/conditions.py` evaluates shared flag, item, mood and quest-state conditions. `game/sdk/dialogue.py` runs data-driven dialogue branches, conditional lines and choices, label jumps, flag writes, and text tokens without depending on pygame. The in-game dialogue presentation, portrait rendering, quests, NPCs, triggers, overlays and Stage sets remain unfinished. Fields the loader does not recognise are carried through untouched, so data can be authored ahead of the engine.
 
 ---
 
@@ -244,7 +244,7 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 | `shake` / `flash` | camera effects |
 | `wait` | pause in ms |
 
-**Tokens:** `{player}`, `{party}`, `{flag:name}`, `{item:name}`, `{if flag:name}…{else}…{end}`.
+**Tokens:** `{player}`, `{party}`, `{flag:name}`, `{item:name}`, `{if flag:name}…{else}…{end}`. The current SDK dialogue session expands these tokens and evaluates line/choice conditions. It applies each line's `set` flags on entry and a selected choice's `set` flags before following its `goto`. The presentation layer still needs to render portraits, text, and choice selection.
 
 **Banter** uses the same structure with a single line and a `banter: true` flag, so the runtime routes it into the walking bubble system instead of the dialogue box.
 
