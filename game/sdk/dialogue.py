@@ -63,7 +63,7 @@ class DialogueSession:
         data: Mapping[str, Any],
         state: MutableMapping[str, Any] | None = None,
         *,
-        player_name: str = "Ren",
+        player_name: str = "Traveler",
         party_names: tuple[str, ...] | list[str] = (),
     ) -> None:
         raw_lines = data.get("lines")
