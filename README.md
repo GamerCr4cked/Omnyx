@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M3 in progress — combat and magic. The combat slice is playable; follow-up work is hardening Dream/Tether foundations. Ren can fight with a staff strike or Emberlight, four enemy archetypes patrol the test village, companions auto-attack and can be downed, and death returns you to the last safe point. Exile content has not started.
+**Phase:** M3 combat slice merged; M4 SDK foundations underway. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations. The shared condition evaluator is now in place; dialogue, quests, saves and Exile content remain ahead.
 
 | | |
 |---|---|
@@ -42,7 +42,9 @@ What works today:
 - Tether thresholds, nearest-target free autocast, sequential involuntary steps, and queued story hooks for later dialogue/stage systems
 - death fade and respawn at the last safe point
 - a generated placeholder atlas, four enemy sheets, and a test village + cottage (`worlds/_template`)
-- 69 unit tests, including a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, and the party/mood suite
+- SDK dialogue flow supports conditional lines and choices, branching labels, flag updates, and text tokens (presentation UI still pending)
+- SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards; dialogue and quest JSON loaders validate world package files (journal UI still pending)
+- Unit tests cover a playable Dreamreach round-trip, Dream/Tether resource rules, anchor mutation, combat, a scripted door round-trip, party/mood behavior, condition evaluation, and dialogue branching
 
 ---
 
