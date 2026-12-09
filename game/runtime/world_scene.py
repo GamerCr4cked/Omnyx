@@ -49,6 +49,7 @@ class WorldScene(Scene):
         "_start_map", "_start_x", "_start_y", "_start_facing",
         # Dream / Tether
         "dream_active", "dream_timer", "dream_overlay_timer",
+        "dream_return_point", "map_cache",
         "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
     )
 
@@ -76,6 +77,7 @@ class WorldScene(Scene):
         self.fade = Fade()
         self.game_map: GameMap | None = None
         self.renderer: MapRenderer | None = None
+        self.map_cache: dict[str, tuple[GameMap, MapRenderer]] = {}
         self.player: Player | None = None
         self.party = Party(world)
         self.spells = load_spells(world.path, world.manifest.spells_start)
@@ -97,6 +99,7 @@ class WorldScene(Scene):
         self.dream_active = False
         self.dream_timer = 0.0
         self.dream_overlay_timer = 0.0
+        self.dream_return_point: tuple[str, int, int, str] | None = None
         self.tether_hooks_pending: list[str] = []
         self.autowalk_steps = 0
         self.autowalk_dir = (0, 0)
@@ -131,8 +134,16 @@ class WorldScene(Scene):
 
     # -- map changes ----------------------------------------------------------
     def _enter_map(self, map_id: str, tx: int, ty: int, facing: str) -> None:
-        data = self.world.load_map(map_id)
-        game_map = GameMap(data)
+        cached = self.map_cache.get(map_id)
+        if cached is None:
+            data = self.world.load_map(map_id)
+            game_map = GameMap(data)
+            palette_override = "dream_cold" if data.type == "dream" else None
+            renderer = MapRenderer(game_map, self.atlas, palette_override)
+            self.map_cache[map_id] = (game_map, renderer)
+        else:
+            game_map, renderer = cached
+            data = game_map.data
 
         if game_map.blocked(tx, ty):
             log.warn("spawn (%d,%d) on '%s' is blocked; searching", tx, ty, map_id)
@@ -142,16 +153,11 @@ class WorldScene(Scene):
         if facing not in DIRECTION_ROWS:
             facing = "down"
 
-        # Check for dream map type and palette override
-        palette_override = None
-        if data.type == "dream":
-            palette_override = data.data.get("palette_override", "dream_cold")
-            self.dream_active = True
+        # Dream maps use a dedicated palette and never replace the player's
+        # last safe real-world location.
+        self.dream_active = data.type == "dream"
+        if self.dream_active:
             self.dream_timer = 0.0
-        else:
-            self.dream_active = False
-
-        renderer = MapRenderer(game_map, self.atlas, palette_override)
 
         self.map_id = map_id
         self.game_map = game_map
@@ -163,7 +169,8 @@ class WorldScene(Scene):
 
         self.party.on_map_enter(self.player, game_map, renderer)
         self.combat.on_map_enter(game_map, renderer, self.player, self.party)
-        self.safe_point = (map_id, tx, ty, facing)
+        if not self.dream_active:
+            self.safe_point = (map_id, tx, ty, facing)
         self.camera.set_bounds(game_map.pixel_width, game_map.pixel_height)
         self.camera.snap(self.player.centre_x, self.player.centre_y)
         self.location_timer = LOCATION_TIME
@@ -217,6 +224,9 @@ class WorldScene(Scene):
             return
         self.player.health.reset()
         self.player.mana = self.player.max_mana
+        if self.dream_active:
+            self.player.dream_wake()
+            self.dream_return_point = None
         if self.safe_point is None:
             manifest = self.world.manifest
             self._enter_map(
@@ -263,12 +273,17 @@ class WorldScene(Scene):
         if not frozen:
             # Sleep interaction on bed/campfire
             if self.app.input.hit(pygame.K_e):
-                self._try_sleep()
-                result = self.party.interact(self.player)
-                if result is not None:
-                    _companion, _action, message = result
-                    self.party_message = message
-                    self.party_message_timer = 2.2
+                if self.dream_active:
+                    if not self._try_dream_anchor():
+                        self.apply_dream_actions()
+                else:
+                    self._try_sleep()
+                    if not self.dream_active:
+                        result = self.party.interact(self.player)
+                        if result is not None:
+                            _companion, _action, message = result
+                            self.party_message = message
+                            self.party_message_timer = 2.2
             if self.app.input.hit(pygame.K_q):
                 held = self.party.toggle_hold()
                 self.party_message = "Party holds." if held else "Party follows."
@@ -332,12 +347,51 @@ class WorldScene(Scene):
             self._sleep()
 
     def _sleep(self) -> None:
-        """Enter a dream. Refills Dream resource."""
+        """Rest, then enter this map's authored Dreamreach when one exists."""
         if self.player is None:
             return
         self.player.sleep()
-        self.party_message = "You sleep. Dream refilled."
+        dream_map_id = f"{self.map_id}_dream"
+        if dream_map_id not in self.world.map_ids():
+            self.party_message = "You rest. Dream refilled."
+            self.party_message_timer = 2.5
+            return
+
+        self.dream_return_point = (
+            self.map_id, self.player.tx, self.player.ty, self.player.facing
+        )
+        self.player.dream_begin(dream_map_id)
+        spawn_x, spawn_y = self._map_spawn(dream_map_id)
+        self._enter_map(dream_map_id, spawn_x, spawn_y, "down")
+        self.party_message = "The familiar room slips into a dream..."
+        self.party_message_timer = 3.0
+
+    def _try_dream_anchor(self) -> bool:
+        """Queue the dream anchor at Ren's tile or one tile beside him."""
+        if not self.dream_active or self.player is None or self.game_map is None:
+            return False
+        anchor = self.game_map.object_at(
+            self.player.tx, self.player.ty, "dream_anchor"
+        )
+        if anchor is None:
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                anchor = self.game_map.object_at(
+                    self.player.tx + dx, self.player.ty + dy, "dream_anchor"
+                )
+                if anchor is not None:
+                    break
+        if anchor is None:
+            return False
+
+        action = str(anchor.get("action", "open"))
+        cost = int(anchor.get("cost", 1))
+        permanent = bool(anchor.get("permanent", True))
+        if self.player.dream_queue(anchor.id, action, cost, permanent):
+            self.party_message = "A change settles into the dream."
+        else:
+            self.party_message = "The dream has no strength left for this."
         self.party_message_timer = 2.5
+        return True
 
     def _process_autowalk(self) -> None:
         """Advance the Tether hook one tile at a time without teleporting."""
@@ -377,23 +431,29 @@ class WorldScene(Scene):
         return hooks
 
     def apply_dream_actions(self) -> None:
-        """Apply queued dream actions on waking."""
-        if self.player is None or self.game_map is None:
+        """Wake to the source map, then commit the Dreamreach's queued changes."""
+        if self.player is None or not self.dream_active or self.dream_return_point is None:
             return
         actions = self.player.dream_wake()
+        return_point = self.dream_return_point
+        self.dream_return_point = None
+        self._enter_map(*return_point)
+
         if actions:
+            assert self.game_map is not None
             self.game_map.apply_dream_actions(actions, self.renderer)
             self.party_message = "The dream lingers... something has changed."
             self.party_message_timer = 3.0
-            
-            # Spend Tether for each action
+
+            # Each accepted dream action spends Tether exactly once on waking.
             for action in actions:
                 crossed = self.player.spend_tether(action.cost)
                 for hook in crossed:
                     self._trigger_tether_hook(hook)
-
-            # Dream overlay after waking
             self.dream_overlay_timer = 3.0
+        else:
+            self.party_message = "You wake. The room is just as you left it."
+            self.party_message_timer = 2.5
 
     def _trigger_tether_hook(self, hook_name: str) -> None:
         """Trigger a Tether loss-of-control hook."""
