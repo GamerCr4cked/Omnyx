@@ -153,24 +153,41 @@ def validate_world(world_path: Path, *, check_assets: bool = False) -> Validatio
                         f"maps/{map_id}.json door '{obj.id}' targets unknown map '{target}'"
                     )
 
-            overlay_dir = world.path / "overlays"
-            if overlay_dir.is_dir():
-                for path in sorted(overlay_dir.glob("*.json")):
-                    try:
-                        raw = validate_overlay_file(path)
-                        if raw["map"] != map_id:
-                            continue
-                        report.overlay_count += len(raw["overlays"])
-                        # Force every condition on in isolation to validate bounds,
-                        # palette references and object collision independently.
-                        for overlay in raw["overlays"]:
-                            always = dict(overlay)
-                            always.pop("when", None)
-                            apply_overlays(base, [always], {})
-                    except (WorldError, OSError, ValueError) as exc:
-                        report.errors.append(str(exc))
         except (WorldError, OSError, ValueError, KeyError) as exc:
             report.errors.append(str(exc))
+
+    overlay_dir = world.path / "overlays"
+    if overlay_dir.is_dir():
+        for path in sorted(overlay_dir.glob("*.json")):
+            try:
+                raw = validate_overlay_file(path)
+                target = raw["map"]
+                if target not in map_ids:
+                    report.errors.append(f"overlays/{path.name} targets unknown map '{target}'")
+                    continue
+                base = world._load_base_map(target)
+                for overlay in raw["overlays"]:
+                    report.overlay_count += 1
+                    always = dict(overlay)
+                    always.pop("when", None)
+                    mutated = apply_overlays(base, [always], {})
+                    base_ids = {item.id for item in base.objects}
+                    for obj in mutated.objects:
+                        if obj.id not in base_ids and obj.type in {"npc", "companion"}:
+                            character_id = obj.get("char")
+                            if character_id and character_id not in characters:
+                                report.errors.append(
+                                    f"overlays/{path.name} object '{obj.id}' references unknown character '{character_id}'"
+                                )
+                            dialogue_id = obj.get("dialogue")
+                            if dialogue_id and dialogue_id not in dialogue_ids:
+                                report.errors.append(
+                                    f"overlays/{path.name} object '{obj.id}' references unknown dialogue '{dialogue_id}'"
+                                )
+                from .overlays import load_overlays
+                load_overlays(world.path, target)
+            except (WorldError, OSError, ValueError, KeyError) as exc:
+                report.errors.append(str(exc))
 
     if check_assets:
         try:
