@@ -1,6 +1,6 @@
 # CONTENT — OMNYX
 
-How a world is packaged, authored, and loaded. This document is the platform's actual API.
+How game content is packaged, authored, validated, and loaded. This document describes the current world SDK contract; the future downloadable game-package manifest is specified separately in `PLATFORM.md`.
 
 Anything written here must work for a world that is not Exile.
 
@@ -28,7 +28,7 @@ worlds/exile/
   cover.png               library tile art
 ```
 
-Drop the folder into `worlds/` and the hub lists it. No registration step, no build tool.
+For the current offline build, drop the folder into `worlds/` and the local library lists it. No registration step or build tool is required. This is the current bundled-content workflow, not the future remote download/install flow.
 
 ---
 
@@ -518,3 +518,4 @@ python tools/validate.py worlds/my-world
 ```
 
 The creator refuses to overwrite an existing world folder. Passing validation confirms structural and cross-reference validity, not that a complete story or presentation UI has been authored.
+\n\n---\n\n## Platform distribution boundary\n\nThe schemas in this document describe the current world-content package loaded by the SDK. They do not yet define a downloadable Omnyx game archive or its catalogue metadata. The future platform package manifest must add stable game identity, versioning, runtime compatibility, catalogue metadata and archive integrity information. See `PLATFORM.md` for the planned package lifecycle. Until that work is implemented, content is loaded from the repository's `worlds/` directory and bundled into the Omnyx Windows executable.\n

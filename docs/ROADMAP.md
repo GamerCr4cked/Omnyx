@@ -270,7 +270,7 @@ This is the largest single milestone and is explicitly allowed to be cut.
 
 The rule until that day: **every build is fully offline.** No network calls, no update checks, no telemetry, no remote catalogue. `worlds/` is read from disk and nothing else.
 
-When the library is added:
+When the downloadable game library is implemented:
 
 - a static, read-only catalogue fetched over HTTPS
 - data-only world zips, hash-verified (SHA-256) before install
@@ -313,3 +313,4 @@ M12 Release             [ ]
 | Difficulty options? | M7 | before M7 |
 
 None of these block M0–M4.
+\n\n## Platform polish and distribution notes\n\nThe desktop library, mouse-driven selection, in-app launch transition, procedural UI art, terrain micro-textures, F11/Alt+Enter fullscreen and fractional aspect-preserving viewport scaling are implemented. The current app release is the platform executable and still bundles the available `worlds/` content. The next platform distribution work is the `Games/` package migration and remote catalogue described in `docs/PLATFORM.md`; do not mark those package-manager capabilities complete until install/update/uninstall tests pass.\n
