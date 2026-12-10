@@ -434,7 +434,7 @@ The engine exposes `set_flag`, `get_flag`, `inc_flag`, and condition evaluation 
 - Map — current map with visited tiles revealed
 - Save / Load / Options
 
-**Options:** text speed, screen scale, fullscreen, damage numbers, screen shake, volume.
+**Options:** the M5 page currently provides the control reference. Configurable text speed, screen scale, fullscreen, damage numbers, screen shake and volume controls remain in the later polish/settings pass.
 
 ---
 
