@@ -68,6 +68,22 @@ class ExileArcOneTests(unittest.TestCase):
             self.assertEqual(scene.map_id, "ren_house")
             self.assertFalse(scene.game_map.blocked(14, 6))
 
+    def test_wolf_victory_grants_emberlight_and_opens_road_bramble(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = FakeApp()
+            scene = WorldScene(app, self.world, save_store=SaveStore(Path(folder)))
+            scene.on_enter()
+            scene.story.finish_stage()
+            scene._enter_map("road", 4, 10, "right")
+            self.assertTrue(scene.combat.enemies)
+            scene.combat.enemies.clear()
+            scene.update(1 / 60)
+            self.assertTrue(scene.get_flag("emberlight_granted"))
+            self.assertIn("emberlight", scene.combat.spells)
+            scene.player.place_at(22, 10, "right")
+            self.assertTrue(scene.combat.player_cast(scene.player, scene.party))
+            self.assertFalse(scene.game_map.blocked(23, 10))
+
     def test_well_witch_side_story_can_be_started_and_completed_from_objects(self):
         with tempfile.TemporaryDirectory() as folder:
             scene = WorldScene(FakeApp(), self.world, save_store=SaveStore(Path(folder)))
