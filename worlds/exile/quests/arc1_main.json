@@ -13,6 +13,10 @@
       "text": "Examine the notebook, workbench and window in Ren's house."
     },
     {
+      "id": "solve_dream_door",
+      "text": "Sleep in your bed. In the dream, open the sealed door."
+    },
+    {
       "id": "face_accusation",
       "text": "Go to Hollowbrook Hall and answer the accusation."
     },
