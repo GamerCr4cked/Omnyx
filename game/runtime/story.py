@@ -66,7 +66,7 @@ class StoryDirector:
 
     @property
     def busy(self) -> bool:
-        return self.dialogue is not None or self.stage is not None
+        return self.dialogue is not None or self.stage is not None or self.stage_transition == "grid_in"
 
     @property
     def in_stage(self) -> bool:
@@ -146,7 +146,7 @@ class StoryDirector:
             self.state.setdefault("flags", {})[f"stage_{self.stage_id}_skipped"] = True
         self.stage = None
         self.stage_id = ""
-        self.stage_transition = "idle"
+        self.stage_transition = "grid_in"
         self.stage_transition_timer = 0.0
         self.completed_stage = completed_id
 
@@ -156,6 +156,12 @@ class StoryDirector:
         return completed
 
     def update(self, dt: float, keys) -> None:
+        if self.stage is None and self.stage_transition == "grid_in":
+            self.stage_transition_timer += dt
+            if self.stage_transition_timer >= 0.7:
+                self.stage_transition = "idle"
+                self.stage_transition_timer = 0.0
+            return
         if self.stage is not None:
             if self.stage_transition in {"in", "out"}:
                 self.stage_transition_timer += dt
@@ -259,6 +265,14 @@ class StoryDirector:
             except (OSError, ValueError):
                 return None
         return self.sheets[character_id]
+
+    def draw_transition(self, canvas: pygame.Surface) -> None:
+        if self.stage_transition != "grid_in":
+            return
+        progress = min(1.0, self.stage_transition_timer / 0.7)
+        shade = pygame.Surface((640, 360), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, int(255 * (1.0 - progress))))
+        canvas.blit(shade, (0, 0))
 
     def draw_stage(self, canvas: pygame.Surface) -> None:
         if self.stage is None:
