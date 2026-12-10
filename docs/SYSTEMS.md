@@ -404,11 +404,13 @@ The engine exposes `set_flag`, `get_flag`, `inc_flag`, and condition evaluation 
 
 ## 12. Save
 
-- Three slots plus one autosave.
-- Autosave fires on map transition and at arc boundaries.
-- Save data: world id, map id, player tile + facing, flags, inventory, party, quest state, playtime, plus `dream` and `tether`.
-- Saves are per-world. The hub records which worlds have a save and how far along they are.
-- Format: JSON, versioned, with a migration hook for later changes.
+- Three manual slots plus one independent autosave per world.
+- Manual slots are selected in the hub; the autosave is available as a fourth launch choice.
+- Autosave fires after map transitions and Dreamreach mutations. Story progression can call the arc-boundary save hook.
+- Save data includes world id, map id, player tile + facing, HP/mana, Dream/Tether, flags, inventory, party roster/moods, quest state, playtime, return stack, visited maps and mutated map snapshots.
+- Saves live under `%APPDATA%/Omnyx/saves/<world-id>/` on Windows, outside the install directory.
+- Format: JSON, version 1, written to a same-directory temporary file and atomically replaced. Loads reject mismatched worlds and unsupported versions; explicit migrations are applied in order.
+- Inventory capacity is stack-based rather than a fixed grid: counts are keyed by item id and each item definition's `stack_size` is the per-stack limit.
 
 ---
 
