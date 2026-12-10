@@ -578,6 +578,7 @@ class WorldScene(Scene):
                 step_id = step.get("id")
                 ready = (
                     (step_id == "inspect_house" and self.get_flag("house_clues_complete", False))
+                    or (step_id == "solve_dream_door" and self.get_flag("dream_action_completed", False))
                     or (step_id == "face_accusation" and self.get_flag("accusation_resolved", False))
                     or (step_id == "survive_wolf" and self.get_flag("wolf_fight_complete", False))
                     or (step_id == "reach_camp" and self.get_flag("camp_scene_seen", False))
