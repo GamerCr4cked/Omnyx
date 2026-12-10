@@ -734,6 +734,19 @@
       "to_y": 8,
       "facing": "left",
       "transition": "fade"
+    },
+    {
+      "type": "dream_anchor",
+      "id": "anchor_sealed_door",
+      "x": 14,
+      "y": 6,
+      "real_object": "sealed_door",
+      "actions": [
+        "open"
+      ],
+      "action": "open",
+      "cost": 1,
+      "permanent": true
     }
   ]
 }
