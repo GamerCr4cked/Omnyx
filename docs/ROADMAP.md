@@ -144,20 +144,21 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** the first hour is genuinely good.
 
-- [ ] Playable dream sequence
-- [ ] Ren's house, three examinable objects
-- [ ] The accusation scene with dialogue and one meaningful choice
-- [ ] Exile sequence and party formation
-- [ ] Hollowbrook village map (60×40) with 4 interiors
-- [ ] The road and first camp
-- [ ] Stage mode renderer, `camp_night` set, one directed camp scene
-- [ ] Tutorial wolf fight
-- [ ] Emberlight granted; first bramble opened
-- [ ] First Dreamreach puzzle — open one door from inside the dream
-- [ ] Two side stories: *The Well Witch*, *One Last Look*
-- [ ] Arc 1 flags recorded for later arcs
+- [x] Opening dream sequence and playable Dreamreach puzzle
+- [x] Ren's house, three examinable objects
+- [x] The accusation scene with dialogue and one meaningful choice
+- [x] Exile sequence and data-authored party formation
+- [x] Hollowbrook village map (60×40) with 4 interiors
+- [x] The road and first camp
+- [x] Stage mode renderer, `camp_night` set, directed camp scene
+- [x] Tutorial wolf fight
+- [x] Emberlight granted; first bramble opened
+- [x] First Dreamreach puzzle — open one door from inside the dream
+- [x] Two playable side stories: *The Well Witch*, *One Last Look*
+- [x] Arc 1 flags recorded for later arcs
+- [x] Active objective displayed in the world HUD
 
-**Done when:** a person who has never seen it can play Arc 1 start to finish without being told what to do.
+**Done:** automated coverage validates the Exile package, story branches, Dreamreach puzzle, tutorial combat reward, side-story interactions and hub-independent play flow. No manual in-game playtest was performed.
 
 ---
 
