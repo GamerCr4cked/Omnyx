@@ -16,6 +16,7 @@ from ..core.scene import Scene
 from ..sdk.loader import World
 from ..sdk.schema import MapObject
 from ..sdk.spells import load_spells
+from .save import SaveError, SaveStore
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .combat.combat import Combat
@@ -51,6 +52,8 @@ class WorldScene(Scene):
         "dream_active", "dream_timer", "dream_overlay_timer",
         "dream_return_point", "map_cache",
         "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
+        "_save_store", "_save_slot", "_save_data", "_visited_maps", "_playtime",
+        "_ready", "_paused", "_pause_index", "_pause_page",
     )
 
     def __init__(
@@ -61,6 +64,9 @@ class WorldScene(Scene):
         start_x: int | None = None,
         start_y: int | None = None,
         start_facing: str | None = None,
+        save_data: dict | None = None,
+        save_store: SaveStore | None = None,
+        save_slot: int = 1,
     ) -> None:
         super().__init__(app)
         self.world = world
@@ -103,23 +109,89 @@ class WorldScene(Scene):
         self.tether_hooks_pending: list[str] = []
         self.autowalk_steps = 0
         self.autowalk_dir = (0, 0)
+        self._save_store = save_store or SaveStore()
+        self._save_slot = save_slot
+        self._save_data = dict(save_data or {})
+        self._visited_maps = set(self._save_data.get("visited_maps", []))
+        self._playtime = max(0.0, float(self._save_data.get("playtime", 0.0)))
+        self._ready = False
+        self._paused = False
+        self._pause_index = 0
+        self._pause_page = ""
 
     # -- lifecycle ------------------------------------------------------------
     def on_enter(self) -> None:
         manifest = self.world.manifest
-        map_id = self._start_map or manifest.start_map
+        saved_map = self._save_data.get("map")
+        map_id = self._start_map or (
+            saved_map if isinstance(saved_map, str) and saved_map in self.world.map_ids()
+            else manifest.start_map
+        )
 
         if self._start_x is not None and self._start_y is not None:
             x, y = self._start_x, self._start_y
+        elif map_id == saved_map:
+            x = self._save_data.get("x", manifest.start_x)
+            y = self._save_data.get("y", manifest.start_y)
+            if not isinstance(x, int) or isinstance(x, bool): x = manifest.start_x
+            if not isinstance(y, int) or isinstance(y, bool): y = manifest.start_y
         elif map_id == manifest.start_map:
             x, y = manifest.start_x, manifest.start_y
         else:
             x, y = self._map_spawn(map_id)
         facing = self._start_facing or (
-            manifest.start_facing if map_id == manifest.start_map else "down"
+            self._save_data.get("facing", manifest.start_facing)
+            if map_id == saved_map else
+            (manifest.start_facing if map_id == manifest.start_map else "down")
         )
+        if facing not in DIRECTION_ROWS:
+            facing = "down"
+
+        party_data = self._save_data.get("party", {})
+        if isinstance(party_data, dict):
+            joined = party_data.get("joined", [])
+            if isinstance(joined, list):
+                self.party.joined = {item for item in joined if item in self.party.characters}
+            moods = party_data.get("moods", {})
+            if isinstance(moods, dict):
+                for character_id, values in moods.items():
+                    if character_id in self.party.moods and isinstance(values, dict):
+                        for mood in ("trust", "warmth", "tension"):
+                            value = values.get(mood)
+                            if isinstance(value, int) and not isinstance(value, bool):
+                                self.party.moods[character_id][mood] = max(0, min(10, value))
+            self.party.hold = bool(party_data.get("hold", False))
+
+        stack = self._save_data.get("return_stack", [])
+        if isinstance(stack, list):
+            for entry in stack[-RETURN_STACK_LIMIT:]:
+                if (isinstance(entry, list) and len(entry) == 4
+                        and isinstance(entry[0], str) and entry[0] in self.world.map_ids()
+                        and all(isinstance(v, int) and not isinstance(v, bool) for v in entry[1:3])
+                        and entry[3] in DIRECTION_ROWS):
+                    self.return_stack.append((entry[0], entry[1], entry[2], entry[3]))
 
         self._enter_map(map_id, x, y, facing)
+        if self.player is not None:
+            hp = self._save_data.get("hp", self.player.health.maximum)
+            mana = self._save_data.get("mana", self.player.max_mana)
+            dream = self._save_data.get("dream", self.player.dream.maximum)
+            tether = self._save_data.get("tether", self.player.tether.maximum)
+            for key, value, maximum in (
+                ("hp", hp, self.player.health.maximum),
+                ("mana", mana, self.player.max_mana),
+                ("dream", dream, self.player.dream.maximum),
+                ("tether", tether, self.player.tether.maximum),
+            ):
+                if not isinstance(value, int) or isinstance(value, bool):
+                    value = maximum
+                value = max(0, min(maximum, value))
+                if key == "hp": self.player.health.hp = max(1, value)
+                elif key == "mana": self.player.mana = value
+                elif key == "dream": self.player.dream.current = value
+                else: self.player.tether.current = value
+        self._ready = True
+        self._save_game()
 
     def _map_spawn(self, map_id: str) -> tuple[int, int]:
         """A sane fallback for a dev jump into a map with no coordinates."""
@@ -160,6 +232,7 @@ class WorldScene(Scene):
             self.dream_timer = 0.0
 
         self.map_id = map_id
+        self._visited_maps.add(map_id)
         self.game_map = game_map
         self.renderer = renderer
         if self.player is None:
@@ -180,6 +253,8 @@ class WorldScene(Scene):
             "entered '%s' at (%d,%d) facing %s with %d companion%s",
             map_id, tx, ty, facing, companions, "" if companions == 1 else "s",
         )
+        if self._ready:
+            self._save_game()
 
     @staticmethod
     def _first_open(game_map: GameMap) -> tuple[int, int]:
@@ -190,6 +265,7 @@ class WorldScene(Scene):
         return 0, 0
 
     def _travel(self) -> None:
+        self._save_game()
         door = self.pending_door
         self.pending_door = None
         if door is None:
@@ -244,6 +320,14 @@ class WorldScene(Scene):
     def update(self, dt: float) -> None:
         if self.player is None or self.game_map is None:
             return
+        if self._paused:
+            self._update_pause()
+            return
+        if self.app.input.hit(pygame.K_ESCAPE):
+            self._paused = True
+            self._pause_page = ""
+            return
+        self._playtime += dt
 
         if self.location_timer > 0.0:
             self.location_timer = max(0.0, self.location_timer - dt)
@@ -509,6 +593,115 @@ class WorldScene(Scene):
         self._draw_mood_panel(canvas)
         self.combat.draw_hud(canvas, self.app.font_dim)
         self.fade.draw(canvas)
+        if self._paused:
+            self._draw_pause(canvas)
+
+    # -- M5 persistence and pause menu --------------------------------------
+    def on_exit(self) -> None:
+        self._save_game()
+
+    def _save_game(self) -> None:
+        if not self._ready or self.player is None or self.dream_active:
+            return
+        state = dict(self._save_data)
+        state.update({
+            "map": self.map_id,
+            "x": self.player.tx,
+            "y": self.player.ty,
+            "facing": self.player.facing,
+            "hp": self.player.health.hp,
+            "mana": self.player.mana,
+            "dream": self.player.dream.current,
+            "tether": self.player.tether.current,
+            "playtime": round(self._playtime, 2),
+            "visited_maps": sorted(self._visited_maps),
+            "return_stack": [list(entry) for entry in self.return_stack],
+            "party": {
+                "joined": sorted(self.party.joined),
+                "moods": {key: dict(value) for key, value in self.party.moods.items()},
+                "hold": self.party.hold,
+            },
+            "flags": state.get("flags", {}),
+            "items": state.get("items", {}),
+            "quests": state.get("quests", {}),
+        })
+        try:
+            self._save_store.save(self.world.manifest.id, self._save_slot, state)
+            self._save_data = state
+        except SaveError as exc:
+            log.error("save failed: %s", exc)
+            self.party_message = "Save failed. Check available disk space."
+            self.party_message_timer = 3.0
+
+    def _update_pause(self) -> None:
+        keys = self.app.input
+        if keys.hit(pygame.K_ESCAPE):
+            if self._pause_page:
+                self._pause_page = ""
+            else:
+                self._paused = False
+            return
+        if self._pause_page:
+            if keys.hit(pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_e):
+                self._pause_page = ""
+            return
+        entries = ("RESUME", "SAVE + WORLD HUB", "JOURNAL", "PARTY", "ITEMS", "MAP", "OPTIONS", "SAVE + QUIT")
+        if keys.hit(pygame.K_UP, pygame.K_w):
+            self._pause_index = (self._pause_index - 1) % len(entries)
+        if keys.hit(pygame.K_DOWN, pygame.K_s):
+            self._pause_index = (self._pause_index + 1) % len(entries)
+        if keys.hit(pygame.K_RETURN, pygame.K_KP_ENTER):
+            choice = entries[self._pause_index]
+            if choice == "RESUME":
+                self._paused = False
+            elif choice == "SAVE + WORLD HUB":
+                self._save_game()
+                from ..hub.hub_scene import HubScene
+                self.app.set_scene(HubScene(self.app, self._save_store))
+            elif choice == "SAVE + QUIT":
+                self._save_game()
+                self.app.running = False
+            else:
+                self._pause_page = choice
+
+    def _draw_pause(self, canvas: pygame.Surface) -> None:
+        shade = pygame.Surface((640, 360), pygame.SRCALPHA)
+        shade.fill((5, 5, 12, 205))
+        canvas.blit(shade, (0, 0))
+        panel = pygame.Rect(150, 38, 340, 284)
+        pygame.draw.rect(canvas, rgb("night"), panel)
+        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
+        if self._pause_page:
+            self.app.font_big.draw_centred(canvas, self._pause_page, 320, 55)
+            lines: list[str] = []
+            if self._pause_page == "JOURNAL":
+                quests = self._save_data.get("quests", {})
+                lines = [f"{key}: {value}" for key, value in quests.items()] if isinstance(quests, dict) else []
+            elif self._pause_page == "PARTY":
+                lines = [f"{key.upper()}  T{m.get('trust', 0)} W{m.get('warmth', 0)} N{m.get('tension', 0)}"
+                         for key, m in self.party.moods.items()]
+                lines.insert(0, "JOINED: " + (", ".join(sorted(self.party.joined)) or "NONE"))
+            elif self._pause_page == "ITEMS":
+                items = self._save_data.get("items", {})
+                lines = [f"{key}: {value}" for key, value in items.items()] if isinstance(items, dict) else []
+            elif self._pause_page == "MAP":
+                lines = ["CURRENT: " + self.map_id] + ["VISITED: " + name for name in sorted(self._visited_maps)]
+            elif self._pause_page == "OPTIONS":
+                lines = ["WASD / ARROWS  MOVE", "J / Z  ATTACK", "K / X  CAST", "E  INTERACT / DREAM", "Q  PARTY HOLD", "F3  DEBUG OVERLAY", "DISPLAY OPTIONS ARRIVE IN M12"]
+            if not lines:
+                lines = ["Nothing recorded yet."]
+            for index, line in enumerate(lines[:14]):
+                self.app.font_dim.draw(canvas, line[:54], 174, 91 + index * 14)
+            self.app.font_dim.draw_centred(canvas, "ENTER / BACKSPACE / ESC TO RETURN", 320, 294)
+            return
+        self.app.font_big.draw_centred(canvas, "PAUSED", 320, 55)
+        entries = ("RESUME", "SAVE + WORLD HUB", "JOURNAL", "PARTY", "ITEMS", "MAP", "OPTIONS", "SAVE + QUIT")
+        for index, label in enumerate(entries):
+            y = 88 + index * 25
+            colour = "gold" if index == self._pause_index else "bone"
+            font = self.app.font if index != self._pause_index else self.app.font_big
+            font.draw_centred(canvas, ("> " if index == self._pause_index else "") + label, 320, y)
+        self.app.font_dim.draw_centred(canvas, "UP/DOWN SELECT   ENTER CONFIRM   ESC RESUME", 320, 294)
 
     def _draw_mood_panel(self, canvas: pygame.Surface) -> None:
         companion = self.party.near
