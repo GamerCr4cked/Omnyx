@@ -198,7 +198,7 @@ class HubScene(Scene):
         pygame.draw.rect(canvas, (9, 18, 29), (0, 52, 126, 308))
         pygame.draw.line(canvas, rgb("line"), (125, 52), (125, 360), 1)
         self.app.font_dim.draw(canvas, "YOUR SPACE", 15, 72)
-        nav = (("⌂", "HOME", 96, True), ("▣", "LIBRARY", 132, False))
+        nav = (("O", "HOME", 96, True), ("L", "LIBRARY", 132, False))
         for icon, label, y, active in nav:
             rect = pygame.Rect(9, y - 7, 108, 30)
             if active:
