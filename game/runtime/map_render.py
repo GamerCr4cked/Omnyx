@@ -7,6 +7,7 @@ Every frame after that is a single blit into the 640x360 canvas.
 from __future__ import annotations
 
 import pygame
+import random
 
 from ..core import log
 from ..core.assets import Atlas
@@ -48,6 +49,7 @@ class MapRenderer:
             x = (index % game_map.width) * TILE
             y = (index // game_map.width) * TILE
             self.surface.blit(tile, (x, y))
+            self._decorate_ground(palette[value], x, y, index % game_map.width, index // game_map.width)
 
         for index, value in enumerate(data.decor):
             if value < 0:
@@ -86,6 +88,45 @@ class MapRenderer:
             "map render '%s': %dx%d px", data.id, self.surface.get_width(), self.surface.get_height()
         )
 
+    def _decorate_ground(self, name: str, px: int, py: int, tx: int, ty: int) -> None:
+        """Add deterministic micro-texture so large maps feel less tile-flat."""
+        seed = (tx * 73856093) ^ (ty * 19349663) ^ sum(ord(char) for char in name)
+        rng = random.Random(seed)
+        surface = self.surface
+
+        if name in ("grass", "grass_tall"):
+            base = (105, 151, 79) if name == "grass" else (77, 116, 67)
+            shade = (43, 76, 53)
+            for _ in range(4 if name == "grass" else 3):
+                x, y = px + rng.randrange(3, 29), py + rng.randrange(5, 29)
+                surface.set_at((x, y), base if rng.random() > 0.35 else shade)
+            if name == "grass" and rng.random() > 0.45:
+                x, y = px + rng.randrange(5, 27), py + rng.randrange(8, 28)
+                pygame.draw.line(surface, (130, 170, 91), (x, y), (x + 1, y - 3), 1)
+        elif name in ("dirt", "path", "sand"):
+            light = (184, 151, 105) if name != "sand" else (221, 194, 139)
+            dark = (91, 69, 53)
+            for _ in range(4 if name == "path" else 3):
+                x, y = px + rng.randrange(2, 30), py + rng.randrange(2, 30)
+                surface.set_at((x, y), light if rng.random() > 0.4 else dark)
+            if name == "path" and rng.random() > 0.5:
+                x, y = px + rng.randrange(4, 24), py + rng.randrange(4, 24)
+                pygame.draw.line(surface, (211, 183, 135), (x, y), (x + 2, y), 1)
+        elif name == "water":
+            x, y = px + rng.randrange(4, 25), py + rng.choice((7, 15, 23, 29))
+            pygame.draw.line(surface, (103, 174, 190), (x, y), (min(px + 29, x + rng.randrange(2, 6)), y), 1)
+            surface.set_at((x, y + 1), (37, 82, 105))
+        elif name == "stone_floor":
+            if rng.random() > 0.55:
+                x, y = px + rng.randrange(4, 27), py + rng.randrange(4, 27)
+                pygame.draw.line(surface, (53, 53, 74), (x, y), (x + 2, y + 1), 1)
+        elif name == "wood_floor":
+            y = py + rng.randrange(3, 29)
+            x = px + rng.randrange(3, 20)
+            pygame.draw.line(surface, (119, 87, 58), (x, y), (min(px + 28, x + 5), y), 1)
+        elif name in ("wall_ext", "wall_int", "wall_side", "wall_bottom"):
+            pygame.draw.line(surface, (111, 94, 88), (px + 2, py + 2), (px + 29, py + 2), 1)
+
     def _apply_dream_palette(self, palette: list[str], override: str) -> list[str]:
         """Map standard palette names to dream palette variants."""
         from ..core.palette import FAMILIES
@@ -121,6 +162,7 @@ class MapRenderer:
         ground = game_map.data.ground[index]
         if ground >= 0:
             self.surface.blit(self.atlas.tile(palette[ground]), rect.topleft)
+            self._decorate_ground(palette[ground], rect.x, rect.y, tx, ty)
 
         decor = game_map.decor_value(tx, ty)
         if decor >= 0:
