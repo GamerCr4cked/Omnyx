@@ -57,10 +57,30 @@ class MapRenderer:
             y = (index // game_map.width) * TILE
             self.surface.blit(tile, (x, y))
 
-        # Static object art. Doors are drawn over the wall tile beneath them.
+        # Static object art and readable interaction markers.
         door_tile = atlas.tile("door")
         for door in data.objects_of("door"):
             self.surface.blit(door_tile, (door.x * TILE, door.y * TILE))
+        for obj in data.objects:
+            cx = obj.x * TILE + TILE // 2
+            cy = obj.y * TILE + TILE // 2
+            if obj.type == "npc":
+                pygame.draw.circle(self.surface, (235, 198, 132), (cx, cy), 7)
+                pygame.draw.circle(self.surface, (37, 31, 35), (cx, cy), 7, 2)
+            elif obj.type == "sign":
+                pygame.draw.rect(self.surface, (112, 79, 50), (cx - 5, cy - 7, 10, 13))
+                pygame.draw.line(self.surface, (224, 190, 128), (cx, cy + 5), (cx, cy + 12), 2)
+            elif obj.type == "item":
+                pygame.draw.polygon(self.surface, (244, 195, 88), [(cx, cy - 7), (cx + 6, cy), (cx, cy + 7), (cx - 6, cy)])
+            elif obj.type == "campfire":
+                pygame.draw.ellipse(self.surface, (71, 44, 29), (cx - 12, cy + 5, 24, 6))
+                pygame.draw.polygon(self.surface, (218, 107, 48), [(cx, cy - 11), (cx - 7, cy + 6), (cx + 6, cy + 6)])
+            elif obj.type == "dream_anchor":
+                pygame.draw.circle(self.surface, (76, 201, 211), (cx, cy), 10, 2)
+                pygame.draw.circle(self.surface, (178, 246, 245), (cx, cy), 3)
+            elif obj.type == "bed":
+                pygame.draw.rect(self.surface, (129, 91, 78), (cx - 12, cy - 7, 24, 14))
+                pygame.draw.rect(self.surface, (215, 202, 177), (cx - 10, cy - 6, 8, 6))
 
         log.debug(
             "map render '%s': %dx%d px", data.id, self.surface.get_width(), self.surface.get_height()

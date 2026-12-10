@@ -25,7 +25,7 @@ def main() -> int:
             f"{report.enemy_count} enemies, {report.spell_count} spells, "
             f"{report.item_count} items, {report.dialogue_count} dialogues, "
             f"{report.quest_count} quests, {report.banter_count} banter lines, "
-            f"{report.overlay_count} overlays"
+            f"{report.overlay_count} overlays, {report.stage_count} Stage scenes"
         )
     for warning in report.warnings:
         print(f"WARNING: {warning}")

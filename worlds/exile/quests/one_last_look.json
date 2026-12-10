@@ -1,0 +1,45 @@
+{
+  "id": "one_last_look",
+  "title": "One Last Look",
+  "type": "side",
+  "giver": "mira",
+  "unlocks": {
+    "after_arc": 1,
+    "before_arc": 3
+  },
+  "requires": {
+    "flags": {
+      "exiled": true,
+      "arc": ">=2"
+    }
+  },
+  "map": "hollowbrook",
+  "steps": [
+    {
+      "id": "return_home",
+      "text": "Return to Hollowbrook when the road allows it."
+    },
+    {
+      "id": "visit_workshop",
+      "text": "Look through the workshop one last time."
+    },
+    {
+      "id": "read_note",
+      "text": "Find the note Mira left behind."
+    },
+    {
+      "id": "choose_memory",
+      "text": "Choose what to carry forward.",
+      "choices": [
+        "take_note",
+        "leave_note"
+      ]
+    }
+  ],
+  "reward": {
+    "xp": 35,
+    "flags": {
+      "one_last_look_resolved": true
+    }
+  }
+}

@@ -18,6 +18,7 @@ from ..sdk.schema import MapObject
 from ..sdk.spells import load_spells
 from .save import SaveError, SaveStore
 from ..sdk.quests import QuestJournal
+from .story import StoryDirector
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .combat.combat import Combat
@@ -55,7 +56,7 @@ class WorldScene(Scene):
         "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
         "_save_store", "_save_slot", "_save_data", "_visited_maps", "_playtime",
         "_ready", "_paused", "_pause_index", "_pause_page",
-        "quest_journal", "item_defs",
+        "quest_journal", "item_defs", "story",
     )
 
     def __init__(
@@ -132,6 +133,7 @@ class WorldScene(Scene):
                 progress["choices"] = []
         self.quest_journal = QuestJournal(world.load_quests(), self._save_data)
         self.item_defs = world.load_items()
+        self.story = StoryDirector(world, app, self._save_data, self.sheet)
         visited = self._save_data.get("visited_maps", [])
         self._visited_maps = {item for item in visited if isinstance(item, str)} if isinstance(visited, list) else set()
         playtime = self._save_data.get("playtime", 0.0)
@@ -214,6 +216,9 @@ class WorldScene(Scene):
                 elif key == "dream": self.player.dream.current = value
                 else: self.player.tether.current = value
         self._ready = True
+        if self.world.manifest.entry_story and not self.get_flag("intro_seen", False):
+            opening = self.world.manifest.raw.get("entry_stage", "opening_dream")
+            self.story.start_stage(str(opening))
         self._save_game()
 
     def _map_spawn(self, map_id: str) -> tuple[int, int]:
@@ -267,6 +272,10 @@ class WorldScene(Scene):
 
         self.party.on_map_enter(self.player, game_map, renderer)
         self.combat.on_map_enter(game_map, renderer, self.player, self.party)
+        if map_id == "road" and self.combat.enemies:
+            self.set_flag("wolf_tutorial_started", True)
+        if map_id == "town_hall":
+            self.set_flag("hall_entered", True)
         if not self.dream_active:
             self.safe_point = (map_id, tx, ty, facing)
         self.camera.set_bounds(game_map.pixel_width, game_map.pixel_height)
@@ -345,6 +354,12 @@ class WorldScene(Scene):
     def update(self, dt: float) -> None:
         if self.player is None or self.game_map is None:
             return
+        if self.story.busy:
+            self.story.update(dt, self.app.input)
+            self.story.take_completed_stage()
+            self._sync_story_party()
+            self._save_game(autosave=True)
+            return
         if self._paused:
             self._update_pause()
             return
@@ -387,12 +402,14 @@ class WorldScene(Scene):
                         self.apply_dream_actions()
                 else:
                     self._try_sleep()
-                    if not self.dream_active:
-                        result = self.party.interact(self.player)
-                        if result is not None:
-                            _companion, _action, message = result
-                            self.party_message = message
-                            self.party_message_timer = 2.2
+                    if not self.dream_active and not self.story.busy:
+                        handled = self._try_world_interaction()
+                        if not handled:
+                            result = self.party.interact(self.player)
+                            if result is not None:
+                                _companion, _action, message = result
+                                self.party_message = message
+                                self.party_message_timer = 2.2
             if self.app.input.hit(pygame.K_q):
                 held = self.party.toggle_hold()
                 self.party_message = "Party holds." if held else "Party follows."
@@ -419,6 +436,14 @@ class WorldScene(Scene):
         if notice:
             self.party_message = notice
             self.party_message_timer = 2.4
+        if (self.map_id == "road" and self.get_flag("wolf_tutorial_started", False)
+                and not self.get_flag("wolf_fight_complete", False)
+                and not self.combat.enemies):
+            self.set_flag("wolf_fight_complete", True)
+            self.set_flag("emberlight_granted", True)
+            self.party_message = "The path is blocked by bramble. Emberlight may open it."
+            self.party_message_timer = 4.0
+        self._sync_story_party()
         self.camera.follow(self.player.centre_x, self.player.centre_y, dt)
 
         if self.combat.player_defeated and not self.respawn_pending and not self.fade.busy:
@@ -428,10 +453,166 @@ class WorldScene(Scene):
             self.fade.begin()
 
         if not frozen and self.player.consume_arrival():
+            self._check_story_triggers(self.player.tx, self.player.ty)
             door = self.game_map.door_at(self.player.tx, self.player.ty)
             if door is not None:
                 self.pending_door = door
                 self.fade.begin()
+
+    # -- M6 story interaction -------------------------------------------------
+    def _front_object(self, kinds: set[str] | None = None):
+        if self.player is None or self.game_map is None:
+            return None
+        dx, dy = DIRECTIONS[self.player.facing]
+        tx, ty = self.player.tx + dx, self.player.ty + dy
+        obj = self.game_map.object_at(tx, ty)
+        if obj is None:
+            obj = self.game_map.object_at(self.player.tx, self.player.ty)
+        if obj is not None and (kinds is None or obj.type in kinds):
+            return obj
+        return None
+
+    def _try_world_interaction(self) -> bool:
+        obj = self._front_object({"npc", "sign", "item"})
+        if obj is None:
+            return False
+        if obj.type == "npc":
+            self._interact_quest_object(obj)
+            dialogue_id = str(obj.get("dialogue", ""))
+            if dialogue_id:
+                self.story.start_dialogue(dialogue_id)
+                return self.story.busy
+            return False
+        if obj.type == "sign":
+            if self._interact_quest_object(obj):
+                return True
+            set_flag = str(obj.get("set_flag", ""))
+            if set_flag:
+                self.set_flag(set_flag, True)
+                if all(self.get_flag(key, False) for key in ("examined_notes", "examined_workbench", "examined_window")):
+                    self.set_flag("house_clues_complete", True)
+            quest_id = str(obj.get("quest", ""))
+            if quest_id and self.start_quest(quest_id):
+                self.party_message = f"Quest started: {quest_id.replace('_', ' ').title()}."
+                self.party_message_timer = 3.0
+                return True
+            self.party_message = str(obj.get("text", "Nothing is written here."))
+            self.party_message_timer = 3.0
+            return True
+        if obj.type == "item":
+            item_id = str(obj.get("item", ""))
+            amount = obj.get("amount", 1)
+            if self.give_item(item_id, amount):
+                self.game_map.data.objects.remove(obj)
+                self.party_message = f"Found {self.item_defs[item_id].name}."
+                self.party_message_timer = 2.5
+                self._save_game(autosave=True)
+            else:
+                self.party_message = "You cannot take that."
+                self.party_message_timer = 2.0
+            return True
+        return False
+
+    def _interact_quest_object(self, obj: MapObject) -> bool:
+        quest_id = str(obj.get("quest", ""))
+        if not quest_id:
+            return False
+        started = self.start_quest(quest_id)
+        set_flags = obj.get("set_flags", {})
+        if isinstance(set_flags, dict):
+            self.quest_journal.state["flags"].update(set_flags)
+        step_id = str(obj.get("quest_step", ""))
+        advanced = False
+        current = self.quest_journal.current_step(quest_id)
+        if step_id and current is not None and current.get("id") == step_id:
+            choice = obj.get("quest_choice")
+            advanced = self.complete_quest_step(
+                quest_id, choice if isinstance(choice, str) else None
+            )
+        if started or advanced:
+            title = str(self.quest_journal.definitions.get(quest_id, {}).get("title", quest_id))
+            self.party_message = f"Quest updated: {title}."
+            self.party_message_timer = 3.0
+            return True
+        return False
+
+    def _check_story_triggers(self, tx: int, ty: int) -> None:
+        if self.game_map is None:
+            return
+        for obj in self.game_map.data.objects_of("trigger"):
+            if not (obj.x <= tx < obj.x + obj.w and obj.y <= ty < obj.y + obj.h):
+                continue
+            flag = str(obj.get("once_flag", f"trigger_{obj.id}"))
+            if self.get_flag(flag, False):
+                continue
+            self.set_flag(flag, True)
+            changes = obj.get("set", {})
+            if isinstance(changes, dict):
+                self.quest_journal.state["flags"].update(changes)
+            quest_id = obj.get("start_quest", "")
+            if isinstance(quest_id, str) and quest_id:
+                self.start_quest(quest_id)
+            stage_id = str(obj.get("stage", ""))
+            dialogue_id = str(obj.get("on_enter", obj.get("dialogue", "")))
+            if stage_id:
+                self.story.start_stage(stage_id)
+            elif dialogue_id:
+                self.story.start_dialogue(dialogue_id)
+            self._save_game(autosave=True)
+            break
+
+    def _sync_story_party(self) -> None:
+        party_data = self._save_data.get("party", {})
+        joined = party_data.get("joined", []) if isinstance(party_data, dict) else []
+        if isinstance(joined, list):
+            self.party.joined.update(
+                item for item in joined
+                if isinstance(item, str) and item in self.party.characters
+            )
+
+        if self.get_flag("intro_seen", False) and self.quest_journal.status("arc1_main") == "locked":
+            self.start_quest("arc1_main")
+        if self.quest_journal.status("arc1_main") == "active":
+            step = self.quest_journal.current_step("arc1_main")
+            if step is not None:
+                step_id = step.get("id")
+                ready = (
+                    (step_id == "inspect_house" and self.get_flag("house_clues_complete", False))
+                    or (step_id == "solve_dream_door" and self.get_flag("dream_action_completed", False))
+                    or (step_id == "face_accusation" and self.get_flag("accusation_resolved", False))
+                    or (step_id == "survive_wolf" and self.get_flag("wolf_fight_complete", False))
+                    or (step_id == "reach_camp" and self.get_flag("camp_scene_seen", False))
+                )
+                if ready:
+                    self.complete_quest_step("arc1_main")
+
+        if (self.get_flag("accusation_resolved", False)
+                and not self.get_flag("exile_sequence_seen", False)
+                and not self.story.busy):
+            self.story.start_stage("exile_sequence")
+            return
+
+        if (self.get_flag("exiled", False)
+                and not self.get_flag("exile_arrived", False)
+                and not self.story.busy):
+            self.set_flag("exile_arrived", True)
+            self._enter_map("road", 4, 10, "right")
+            return
+
+        if (self.get_flag("camp_arrival_seen", False)
+                and not self.get_flag("camp_scene_seen", False)
+                and not self.story.busy):
+            if self.map_id != "camp":
+                self._enter_map("camp", 5, 9, "up")
+            self.story.start_stage("camp_arc1")
+            return
+
+        if self.get_flag("emberlight_granted", False) and "emberlight" not in self.combat.spells:
+            from ..sdk.spells import load_spells
+            granted = load_spells(self.world.path, ("emberlight",))
+            self.combat.spells.update(granted)
+            if granted:
+                self.combat.cast_spell = granted["emberlight"]
 
     def _try_sleep(self) -> None:
         """Try to sleep at a bed or campfire."""
@@ -460,6 +641,8 @@ class WorldScene(Scene):
         if self.player is None:
             return
         self.player.sleep()
+        if self.map_id == "camp":
+            self.player.rest()
         dream_map_id = f"{self.map_id}_dream"
         if dream_map_id not in self.world.map_ids():
             self.party_message = "You rest. Dream refilled."
@@ -551,6 +734,7 @@ class WorldScene(Scene):
         if actions:
             assert self.game_map is not None
             self.game_map.apply_dream_actions(actions, self.renderer)
+            self.set_flag("dream_action_completed", True)
             self.party_message = "The dream lingers... something has changed."
             self.party_message_timer = 3.0
 
@@ -617,7 +801,14 @@ class WorldScene(Scene):
         
         self._draw_location(canvas)
         self._draw_mood_panel(canvas)
+        self._draw_objective(canvas)
         self.combat.draw_hud(canvas, self.app.font_dim)
+        if self.story.in_stage:
+            self.story.draw_stage(canvas)
+        elif self.story.dialogue is not None:
+            self.story.draw_dialogue(canvas)
+        else:
+            self.story.draw_transition(canvas)
         self.fade.draw(canvas)
         if self._paused:
             self._draw_pause(canvas)
@@ -903,6 +1094,29 @@ class WorldScene(Scene):
             y += 12
 
         canvas.blit(panel, (8, 8))
+
+    def _draw_objective(self, canvas: pygame.Surface) -> None:
+        if self.story.busy:
+            return
+        active = [
+            quest_id for quest_id, status in self.quest_journal.state["quests"].items()
+            if status == "active"
+        ]
+        if not active:
+            return
+        quest_id = "arc1_main" if "arc1_main" in active else active[0]
+        step = self.quest_journal.current_step(quest_id)
+        if step is None:
+            return
+        definition = self.quest_journal.definitions.get(quest_id, {})
+        title = str(definition.get("title", quest_id)).upper()
+        text = str(step.get("text", step.get("id", "")))
+        panel = pygame.Surface((300, 34), pygame.SRCALPHA)
+        panel.fill((11, 10, 16, 185))
+        pygame.draw.line(panel, rgb("gold"), (0, 0), (300, 0), 1)
+        self.app.font_dim.draw(panel, title[:40], 7, 4)
+        self.app.font.draw(panel, text[:48], 7, 17)
+        canvas.blit(panel, (8, 76))
 
     def _draw_location(self, canvas: pygame.Surface) -> None:
         if self.location_timer > 0.0 and self.game_map is not None:

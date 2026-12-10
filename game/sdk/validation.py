@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ from .dialogue import load_dialogue
 from .enemies import load_enemies
 from .items import load_items
 from .loader import World
-from .manifest import load_manifest
+from .manifest import ID_PATTERN, load_manifest
 from .overlays import apply_overlays, validate_overlay_file
 from .quests import load_quests
 from .schema import WorldError
@@ -31,6 +32,7 @@ class ValidationReport:
     banter_count: int = 0
     overlay_count: int = 0
     item_count: int = 0
+    stage_count: int = 0
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -188,6 +190,70 @@ def validate_world(world_path: Path, *, check_assets: bool = False) -> Validatio
                 load_overlays(world.path, target)
             except (WorldError, OSError, ValueError, KeyError) as exc:
                 report.errors.append(str(exc))
+
+    # Stage scenes and their shared visual sets are world content too.
+    stage_dir = world.path / "stages"
+    if stage_dir.is_dir():
+        stage_sets: set[str] = set()
+        for path in sorted(stage_dir.glob("*.json")):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                report.errors.append(f"stages/{path.name}: invalid JSON: {exc}")
+                continue
+            if not isinstance(raw, dict):
+                report.errors.append(f"stages/{path.name}: top level must be an object")
+                continue
+            if raw.get("mode") != "stage":
+                continue
+            stage_id = raw.get("id")
+            if stage_id != path.stem or not isinstance(stage_id, str) or not ID_PATTERN.fullmatch(stage_id):
+                report.errors.append(f"stages/{path.name}: id must match its filename")
+            set_id = raw.get("set")
+            if not isinstance(set_id, str) or not ID_PATTERN.fullmatch(set_id):
+                report.errors.append(f"stages/{path.name}: set must be a valid id")
+            else:
+                stage_sets.add(set_id)
+                set_path = stage_dir / f"{set_id}.json"
+                if not set_path.is_file():
+                    report.errors.append(f"stages/{path.name}: missing set '{set_id}'")
+            shots = raw.get("shots")
+            if not isinstance(shots, list) or not shots:
+                report.errors.append(f"stages/{path.name}: shots must be a non-empty list")
+            else:
+                for index, shot in enumerate(shots):
+                    if not isinstance(shot, dict) or not isinstance(shot.get("text"), str):
+                        report.errors.append(f"stages/{path.name}: shot {index} needs text")
+            cast = raw.get("cast", {})
+            if not isinstance(cast, dict):
+                report.errors.append(f"stages/{path.name}: cast must be an object")
+            else:
+                for character_id, depth in cast.items():
+                    if character_id != manifest.playable and character_id not in characters:
+                        report.errors.append(f"stages/{path.name}: unknown cast member '{character_id}'")
+                    if depth not in {"back", "mid", "front"}:
+                        report.errors.append(f"stages/{path.name}: invalid depth '{depth}'")
+            report.stage_count += 1
+
+        for set_id in sorted(stage_sets):
+            path = stage_dir / f"{set_id}.json"
+            if not path.is_file():
+                continue
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                report.errors.append(f"stages/{path.name}: invalid set JSON: {exc}")
+                continue
+            if not isinstance(raw, dict) or raw.get("id") != set_id:
+                report.errors.append(f"stages/{path.name}: set id must match its filename")
+                continue
+            for colour_key in ("sky", "far", "mid", "ground", "foreground"):
+                colour = raw.get(colour_key)
+                if colour is not None and (
+                    not isinstance(colour, list) or len(colour) != 3
+                    or any(not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= 255 for v in colour)
+                ):
+                    report.errors.append(f"stages/{path.name}: {colour_key} must be an RGB triplet")
 
     if check_assets:
         try:

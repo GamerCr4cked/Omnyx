@@ -1,0 +1,23 @@
+{
+  "id": "ysolde",
+  "name": "Ysolde",
+  "sprite": "ysolde.png",
+  "health": 9,
+  "ai": {
+    "follow_distance": 2,
+    "stance": "support"
+  },
+  "instinct": {
+    "type": "illusion",
+    "range": 3,
+    "tags": [
+      "false_wall",
+      "illusion"
+    ]
+  },
+  "moods": {
+    "trust": 4,
+    "warmth": 3,
+    "tension": 3
+  }
+}

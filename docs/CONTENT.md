@@ -4,7 +4,7 @@ How a world is packaged, authored, and loaded. This document is the platform's a
 
 Anything written here must work for a world that is not Exile.
 
-**Implementation status (M4 complete):** the SDK validates world manifests and loads maps, characters, enemies, spells, items, dialogue, quests and banter. Shared conditions power dialogue, quests and map overlays. Dialogue supports portrait metadata, choices, labels, conditional lines, flags and text tokens. Banter supports one-line dialogue entries marked `banter: true` and standalone `banter/*.json` files, with conditions, participant gates, weights and cooldowns. Quest journals track unlocks, steps, choices and rewards. Conditional map overlays safely copy a base map before applying collision, decor and object changes for a supplied save-state snapshot. `tools/validate.py` checks package structure and cross-references; `tools/new_world.py` creates a starter package. Presentation screens and persistent save integration are later runtime milestones.
+**Implementation status (M6 in review):** the SDK validates world manifests and loads maps, characters, enemies, spells, items, dialogue, quests and banter. Shared conditions power dialogue, quests and map overlays. M5 adds persistent save slots, autosave, quest/inventory/flag state and map mutation restoration. M6 adds a generic dialogue presenter, skippable Stage-mode scenes and a first complete Exile world package. The Exile package is content, not engine code: the runtime still reads world IDs, characters, dialogue, maps, stages and quests from data. `tools/validate.py` now validates Stage scenes and referenced visual sets as well as the rest of the world package; `tools/new_world.py` creates a starter package.
 
 ---
 
@@ -261,6 +261,30 @@ Worlds modify moods through dialogue, quests, and camp scenes; the runtime only 
 **Banter** uses the same structure with exactly one line and a top-level `banter: true` flag. The SDK extracts it into the walking-banter pool rather than a dialogue session. An equivalent compact format may be authored as one file in `banter/`; it supports `id`, `text`, `speaker`, `portrait`, `if`, `participants`, `cooldown` and `weight`. `BanterPool.choose(state, tick=..., participants=...)` returns the next eligible line or `None`. Conditions and participant requirements are checked before cooldown-aware weighted selection.
 
 ---
+
+## 6a. Stage scene format
+
+Stage scenes live in `stages/<scene-id>.json`. Their shared visual sets live beside them as `stages/<set-id>.json`.
+
+```json
+{
+  "id": "camp_arc1",
+  "mode": "stage",
+  "title": "First Night",
+  "set": "camp_night",
+  "cast": { "mira": "front", "fen": "mid", "ysolde": "mid", "bram": "back" },
+  "shots": [
+    { "speaker": "mira", "focus": "mira", "camera": "push_in", "text": "Stay here with us tonight." },
+    { "speaker": "fen", "focus": "fen", "camera": "hold", "text": "I will take first watch." }
+  ],
+  "on_complete": {
+    "set": { "camp_scene_seen": true, "arc": 2 },
+    "party_join": ["fen", "mira", "ysolde", "bram"]
+  }
+}
+```
+
+Cast depth is `back`, `mid`, or `front`. Shots are advanced with Enter and the whole scene can be skipped with Esc; both paths apply the authored completion flags. Camera cues include `hold`, `push_in`, `pull_out`, `pan_left`, `pan_right`, and `drift`. A Stage set may define RGB triplets for `sky`, `far`, `mid`, `ground`, and `foreground`, plus optional set-specific presentation data such as `fire_x`.
 
 ## 7. Quest and side-story format
 

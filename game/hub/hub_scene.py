@@ -28,7 +28,7 @@ class HubScene(Scene):
         self.worlds = []
         self.covers = {}
         if WORLDS_DIR.is_dir():
-            for folder in sorted(p for p in WORLDS_DIR.iterdir() if p.is_dir()):
+            for folder in sorted(p for p in WORLDS_DIR.iterdir() if p.is_dir() and not p.name.startswith("_")):
                 try:
                     self.worlds.append(World.open(folder))
                 except WorldError:

@@ -1,0 +1,22 @@
+{
+  "id": "shopkeeper",
+  "name": "Tomas",
+  "sprite": "bram.png",
+  "health": 8,
+  "ai": {
+    "follow_distance": 2,
+    "stance": "support"
+  },
+  "instinct": {
+    "type": "force",
+    "range": 2,
+    "tags": [
+      "breakable"
+    ]
+  },
+  "moods": {
+    "trust": 5,
+    "warmth": 5,
+    "tension": 1
+  }
+}
