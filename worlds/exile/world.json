@@ -26,5 +26,6 @@
   "party_start": [],
   "spells_start": [],
   "asset_pack": "default",
-  "player_sprite": "ren.png"
+  "player_sprite": "ren.png",
+  "player_name": "Ren"
 }
