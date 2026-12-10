@@ -5,12 +5,12 @@
   "giver": "mira",
   "unlocks": {
     "after_arc": 1,
-    "before_arc": 2
+    "before_arc": 3
   },
   "requires": {
     "flags": {
       "exiled": true,
-      "arc": 1
+      "arc": ">=2"
     }
   },
   "map": "hollowbrook",
