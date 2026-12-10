@@ -11,6 +11,12 @@ extends SceneTree
 const WorldScript := preload("res://src/data/WorldData.gd")
 const MapScript := preload("res://src/data/GameMap.gd")
 const SaveScript := preload("res://src/data/SaveStore.gd")
+const HealthScript := preload("res://src/combat/Health.gd")
+const PathScript := preload("res://src/data/Pathfind.gd")
+const CombatScript := preload("res://src/combat/Combat.gd")
+const EnemyScript := preload("res://src/combat/Enemy.gd")
+const PlayerScript := preload("res://src/world/GridPlayer.gd")
+const CompanionScript := preload("res://src/world/TrailCompanion.gd")
 
 const WORLDS_ROOT := "res://worlds"
 const WORLD_MANIFEST := "res://worlds/exile/world.json"
@@ -30,6 +36,17 @@ func _init() -> void:
 	_test_stage_data()
 	_test_sprite_metadata()
 	_test_asset_palette()
+	_test_health_rules()
+	_test_enemy_and_spell_data()
+	_test_village_north_gate()
+	_test_road_wolf_events()
+	_test_pathfinding()
+	_test_spell_opens_bramble()
+	_test_saved_opened_replay()
+	_test_combat_spawn_and_cast()
+	_test_enemy_attack_cycle()
+	_test_player_and_companion_combat()
+	_test_enemy_defeat_is_idempotent()
 	print("")
 	if failures == 0:
 		print("OK  %d checks passed" % checks)
@@ -160,16 +177,28 @@ func _test_save_roundtrip() -> void:
 		"facing": "left",
 		"tether": 99.0,
 		"dream": 2.0,
+		"hp": 14,
+		"mana": 7,
 		"flags": {"intro_seen": true},
 		"resolved": {"ren_house": ["anchor_sealed_door"]},
+		"opened": {"road": ["road_bramble"]},
+		"defeated": {"road": ["tutorial_wolf"]},
+		"safe_point": {"map": "hollowbrook", "x": 9, "y": 13, "facing": "down"},
+		"known_spells": ["emberlight"],
 	}
 	_expect(store.save("exile", 1, state), "save writes a slot")
 	var loaded := store.load_slot("exile", 1)
 	_expect(int(loaded.get("x", -1)) == 14, "save reads x")
 	_expect(str(loaded.get("map", "")) == "ren_house", "save reads map")
 	_expect(is_equal_approx(float(loaded.get("tether", 0.0)), 99.0), "save reads tether")
+	_expect(int(loaded.get("hp", -1)) == 14, "save reads hp")
+	_expect(int(loaded.get("mana", -1)) == 7, "save reads mana")
 	_expect(loaded.get("flags", {}).get("intro_seen", false) == true, "save reads flags")
 	_expect(loaded.get("resolved", {}).get("ren_house", []).has("anchor_sealed_door"), "save reads anchors")
+	_expect(loaded.get("opened", {}).get("road", []).has("road_bramble"), "save reads opened objects")
+	_expect(loaded.get("defeated", {}).get("road", []).has("tutorial_wolf"), "save reads defeated enemies")
+	_expect(str(loaded.get("safe_point", {}).get("map", "")) == "hollowbrook", "save reads safe point")
+	_expect(loaded.get("known_spells", []).has("emberlight"), "save reads known spells")
 	_expect(store.has_slot("exile", 1), "slot exists")
 	_expect(store.list_slots("exile").size() == 3, "three slots listed")
 	store.delete_slot("exile", 1)
@@ -206,9 +235,287 @@ func _test_asset_palette() -> void:
 	var tiles: Dictionary = atlas.get("tiles", {})
 	_expect(int(atlas.get("tile", 0)) == 32, "atlas tile size")
 	_expect(int(atlas.get("columns", 0)) == 8, "atlas columns")
-	var house: OmnyxMap = world.load_map("ren_house")
-	for name in house.palette:
-		_expect(tiles.has(str(name)), "atlas has palette tile: " + str(name))
+
+	var dir := DirAccess.open(world.root_dir.path_join("maps"))
+	if dir == null:
+		_expect(false, "maps directory opens")
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		if entry.ends_with(".json"):
+			var loaded: OmnyxMap = world.load_map(entry.get_basename())
+			if loaded != null:
+				for name in loaded.palette:
+					_expect(tiles.has(str(name)), "atlas has palette tile: " + str(name))
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+
+func _test_health_rules() -> void:
+	var health: OmnyxHealth = HealthScript.new(20)
+	_expect(health.hp == 20 and health.alive(), "health starts full")
+	_expect(health.hurt(3), "first hit lands")
+	_expect(health.hp == 17, "damage subtracts")
+	_expect(not health.hurt(3), "invulnerability blocks a second hit")
+	health.tick(0.30)
+	_expect(health.hurt(17), "lethal hit lands after invulnerability")
+	_expect(health.hp == 0 and health.downed, "zero hp downs the fighter")
+	health.tick(8.1)
+	_expect(not health.downed and health.hp == 10, "downed fighter revives at half health")
+	health.reset(true)
+	_expect(health.hp == health.maximum and health.alive(), "reset restores full health")
+
+
+func _test_enemy_and_spell_data() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var wolf := world.load_enemy("wolf")
+	_expect(not wolf.is_empty(), "wolf definition loads")
+	_expect(str(wolf.get("name", "")) == "Road Wolf", "wolf name")
+	_expect(int(wolf.get("health", 0)) == 12, "wolf health")
+	_expect(int(wolf.get("damage", 0)) == 2, "wolf damage")
+	_expect(int(wolf.get("range", 0)) == 1, "wolf range")
+
+	var sheet := world.resolve_asset(str(wolf.get("sprite", "")))
+	_expect(sheet != "" and FileAccess.file_exists(sheet), "wolf sprite exists")
+	var meta := world.sheet_meta(sheet)
+	_expect(int(meta.get("columns", 0)) == 3, "wolf sprite columns")
+	_expect(int(meta.get("rows", 0)) == 4, "wolf sprite rows")
+
+	var spell := world.load_spell("emberlight")
+	_expect(not spell.is_empty(), "emberlight loads")
+	_expect(int(spell.get("mana", 0)) == 2, "emberlight mana")
+	_expect(int(spell.get("damage", 0)) == 4, "emberlight damage")
+	_expect(spell.get("opens", []).has("bramble"), "emberlight opens bramble")
+
+
+func _test_village_north_gate() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var village: OmnyxMap = world.load_map("hollowbrook")
+	var north = village.door_at(57, 20)
+	_expect(north != null, "village north gate exists")
+	if north != null:
+		_expect(str(north.get("to_map", "")) == "road", "village gate leads to the road")
+		_expect(int(north.get("to_x", -1)) == 2, "village gate road x")
+		_expect(int(north.get("to_y", -1)) == 10, "village gate road y")
+
+	var road: OmnyxMap = world.load_map("road")
+	var back = road.door_at(1, 10)
+	_expect(back != null, "road back door exists")
+	if back != null:
+		_expect(str(back.get("to_map", "")) == "hollowbrook", "road back door leads to the village")
+		_expect(int(back.get("to_x", -1)) == 56, "road back door village x")
+
+
+func _test_road_wolf_events() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var wolf: Dictionary = road.object_by_id("tutorial_wolf")
+	_expect(not wolf.is_empty(), "road places the tutorial wolf")
+	_expect(not road.blocked(13, 10), "wolf spawn tile is open")
+	var events: Dictionary = wolf.get("on_defeat", {})
+	_expect(events.get("set", {}).get("wolf_fight_complete", false) == true, "wolf defeat flag is data")
+	_expect(events.get("grant_spells", []).has("emberlight"), "wolf grants the spell through data")
+	_expect(str(events.get("message", "")).contains("wolf falls"), "wolf defeat message is data")
+
+	var trigger: Dictionary = road.object_at(39, 9, "trigger")
+	_expect(not trigger.is_empty(), "camp approach trigger exists")
+	_expect(str(trigger.get("stage", "")) == "camp_arrival", "camp trigger stage")
+	_expect(str(trigger.get("once_flag", "")) == "camp_approach_seen", "camp trigger once flag")
+	var stage := world.load_stage("camp_arrival")
+	_expect(not stage.is_empty(), "camp arrival stage loads")
+
+
+func _test_pathfinding() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var path := PathScript.find_path(road, Vector2i(2, 10), Vector2i(8, 10), 24)
+	_expect(path.size() > 0, "path along the road is found")
+	if path.size() > 0:
+		_expect(path[path.size() - 1] == Vector2i(8, 10), "path ends at the goal")
+		_expect(path[0] == Vector2i(3, 10) or path[0] == Vector2i(1, 10) or path[0] == Vector2i(2, 9) or path[0] == Vector2i(2, 11), "path starts on an adjacent tile")
+
+	var blocked_tile := Vector2i(-1, -1)
+	for ty in range(road.height):
+		for tx in range(road.width):
+			if road.blocked(tx, ty):
+				blocked_tile = Vector2i(tx, ty)
+				break
+		if blocked_tile.x >= 0:
+			break
+	_expect(blocked_tile.x >= 0, "road has blocked tiles")
+	if blocked_tile.x >= 0:
+		var to_wall := PathScript.find_path(road, Vector2i(2, 10), blocked_tile, 24)
+		_expect(to_wall.is_empty(), "pathfinding refuses a blocked goal")
+
+	var detour := PathScript.find_path(
+		road,
+		Vector2i(2, 10),
+		Vector2i(4, 10),
+		12,
+		{Vector2i(3, 10): true}
+	)
+	_expect(detour.size() > 0, "pathfinding detours around an occupied tile")
+	if detour.size() > 0:
+		_expect(detour[detour.size() - 1] == Vector2i(4, 10), "detour ends at the goal")
+		_expect(not detour.has(Vector2i(3, 10)), "detour avoids the blocked tile")
+
+
+func _test_spell_opens_bramble() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var bramble: Dictionary = road.object_by_id("road_bramble")
+	_expect(not bramble.is_empty(), "road bramble exists")
+	_expect(road.blocked(23, 10), "bramble blocks the road")
+	_expect(not road.is_object_resolved("road_bramble"), "bramble starts unresolved")
+	_expect(road.resolve_object(bramble), "spell resolution opens the bramble")
+	_expect(not road.blocked(23, 10), "opened bramble clears collision")
+	_expect(road.is_object_resolved("road_bramble"), "opened bramble is marked resolved")
+	_expect(road.decor_value(23, 10) == road.palette_index("grass_tall"), "opened bramble becomes grass")
+	_expect(not road.resolve_object(bramble), "opening a resolved object is a no-op")
+
+
+func _test_saved_opened_replay() -> void:
+	var first: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var second: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var replay: OmnyxMap = second.load_map("road")
+	var fresh: OmnyxMap = first.load_map("road")
+	_expect(replay.blocked(23, 10), "fresh road starts brambled")
+	_expect(fresh != replay, "worlds own separate map state")
+	replay.apply_saved_opened(["road_bramble"])
+	_expect(not replay.blocked(23, 10), "saved opened object clears collision without a spell")
+	_expect(replay.is_object_resolved("road_bramble"), "saved opened object is restored")
+	_expect(replay.decor_value(23, 10) == replay.palette_index("grass_tall"), "saved opened object restores decor")
+	replay.apply_saved_opened(["road_bramble"])
+	_expect(replay.is_object_resolved("road_bramble"), "replaying the same opened object is idempotent")
+
+
+func _test_combat_spawn_and_cast() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var player: GridPlayer = PlayerScript.new()
+	var companion: TrailCompanion = CompanionScript.new()
+	var combat: OmnyxCombat = CombatScript.new()
+	combat.setup(world)
+
+	combat.on_map_enter(road, player, companion, [])
+	_expect(combat.enemies.size() == 1, "road spawns one enemy")
+	if combat.enemies.size() == 1:
+		_expect(combat.enemies[0].tx == 13 and combat.enemies[0].ty == 10, "enemy spawns at its map tile")
+
+	combat.on_map_enter(road, player, companion, ["tutorial_wolf"])
+	_expect(combat.enemies.is_empty(), "defeated enemies do not respawn")
+
+	player.place_at(22, 10, "right")
+	combat.add_spell(world.load_spell("emberlight"))
+	_expect(combat.spell_name() == "EMBERLIGHT", "granted spell becomes the cast spell")
+	_expect(combat.known_spell_ids().has("emberlight"), "granted spells are tracked for saves")
+	_expect(combat.player_cast(), "casting at the bramble resolves it")
+	_expect(not road.blocked(23, 10), "cast clears the bramble collision")
+	_expect(combat.bolts.size() == 1, "cast draws a bolt")
+	_expect(player.mana == player.max_mana - 2, "casting spends the spell's mana")
+
+	combat.free()
+	player.free()
+	companion.free()
+
+	var restored: OmnyxCombat = CombatScript.new()
+	restored.setup(world)
+	restored.add_spells_from_ids(["emberlight"])
+	_expect(restored.spell_name() == "EMBERLIGHT", "known spells restore from save ids")
+	restored.free()
+
+
+func _test_enemy_attack_cycle() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var definition := world.load_enemy("wolf")
+	var source: Dictionary = road.object_by_id("tutorial_wolf")
+	var sheet := world.resolve_asset(str(definition.get("sprite", "")))
+	var enemy: OmnyxEnemy = EnemyScript.new()
+	enemy.setup(definition, source, sheet, world.sheet_meta(sheet))
+
+	var player: GridPlayer = PlayerScript.new()
+	player.place_at(14, 10, "left")
+	var hits: Array = []
+	var on_hit := func(_enemy, target) -> void:
+		hits.append(target)
+
+	enemy.update(0.01, road, player, {}, on_hit)
+	_expect(enemy.state == "attack", "adjacent enemy winds up an attack")
+	enemy.update(0.40, road, player, {}, on_hit)
+	_expect(hits.size() == 1, "enemy windup lands exactly one hit")
+	_expect(enemy.state == "recover", "enemy enters recovery after a hit")
+
+	enemy.free()
+	player.free()
+
+
+func _test_player_and_companion_combat() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var player: GridPlayer = PlayerScript.new()
+	var companion: TrailCompanion = CompanionScript.new()
+	var combat: OmnyxCombat = CombatScript.new()
+	combat.setup(world)
+	companion.visible = false
+
+	combat.on_map_enter(road, player, companion, [])
+	player.place_at(12, 10, "right")
+	combat.update(0.01, player, companion)
+	var wolf: OmnyxEnemy = combat.enemies[0]
+	_expect(combat.player_attack(), "player strike hits an adjacent enemy")
+	_expect(wolf.health.hp == 9, "player strike deals three damage")
+	_expect(wolf.is_moving(), "a player hit knocks the enemy back one tile")
+	combat.update(0.07, player, companion)
+	combat.update(0.13, player, companion)
+	_expect(wolf.tx == 14 and wolf.ty == 10, "knockback resolves to the next tile")
+
+	combat.free()
+	player.free()
+	companion.free()
+
+	var second_map: OmnyxMap = world.load_map("road")
+	var second_player: GridPlayer = PlayerScript.new()
+	var second_companion: TrailCompanion = CompanionScript.new()
+	var second_combat: OmnyxCombat = CombatScript.new()
+	second_combat.setup(world)
+	second_combat.on_map_enter(second_map, second_player, second_companion, [])
+	second_player.place_at(2, 10, "right")
+	second_companion.snap_to(Vector2i(13, 11), "up")
+	second_combat.update(0.01, second_player, second_companion)
+	var support_wolf: OmnyxEnemy = second_combat.enemies[0]
+	_expect(support_wolf.health.hp == 11, "support companion chips an enemy in reach")
+	_expect(second_companion.state == "striking", "companion plays its strike animation")
+
+	second_combat.free()
+	second_player.free()
+	second_companion.free()
+
+
+func _test_enemy_defeat_is_idempotent() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var road: OmnyxMap = world.load_map("road")
+	var player: GridPlayer = PlayerScript.new()
+	var companion: TrailCompanion = CompanionScript.new()
+	companion.visible = false
+	var combat: OmnyxCombat = CombatScript.new()
+	combat.setup(world)
+	combat.on_map_enter(road, player, companion, [])
+
+	var killed: Array = []
+	combat.enemy_killed.connect(func(enemy) -> void: killed.append(enemy))
+	var wolf: OmnyxEnemy = combat.enemies[0]
+	_expect(combat._apply_damage(wolf, 99, Vector2i(12, 10), "player"), "lethal damage lands")
+	_expect(wolf.health.hp == 0, "lethal damage empties the enemy bar")
+	_expect(combat.enemies.is_empty(), "a dead enemy leaves the roster")
+	_expect(killed.size() == 1, "defeating an enemy emits one event")
+	combat._defeat_enemy(wolf)
+	_expect(killed.size() == 1, "defeat events are idempotent")
+
+	combat.free()
+	player.free()
+	companion.free()
 
 
 func _remove_tree(path: String) -> void:

@@ -7,11 +7,18 @@ extends Node2D
 
 const TILE := 32
 const MOVE_SECONDS := 0.12
+const STRIKE_ANIM := 0.18
 
 var game_map: OmnyxMap
 var tx := 0
 var ty := 0
 var facing := "down"
+var data: Dictionary = {}
+var stance := "support"
+var state := "idle"
+var health: OmnyxHealth = OmnyxHealth.new(12)
+var strike_timer := 0.0
+var strike_dir := "down"
 
 var _target := Vector2.ZERO
 var _target_tile := Vector2i.ZERO
@@ -20,10 +27,15 @@ var _sprite: Sprite2D
 var _directions: Array = ["down", "left", "right", "up"]
 
 
-func setup(sheet_path: String, meta: Dictionary, _display_name: String, _character_data: Dictionary) -> void:
+func setup(sheet_path: String, meta: Dictionary, _display_name: String, character_data: Dictionary) -> void:
+	data = character_data
+	stance = str(data.get("ai", {}).get("stance", "support"))
+	health = OmnyxHealth.new(int(data.get("health", 12)))
+	state = "idle"
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
 	_sprite.centered = false
+	_sprite.show_behind_parent = true
 	if sheet_path != "":
 		_sprite.texture = load(sheet_path)
 	_sprite.hframes = maxi(1, int(meta.get("columns", 3)))
@@ -67,7 +79,19 @@ func follow(player_trail: Array[Vector2i]) -> void:
 	_moving = true
 
 
+func start_strike(direction: String) -> void:
+	strike_dir = direction
+	strike_timer = STRIKE_ANIM
+	state = "striking"
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
+	if strike_timer > 0.0:
+		strike_timer = maxf(0.0, strike_timer - delta)
+		if strike_timer == 0.0:
+			state = "idle"
+		queue_redraw()
 	if not _moving:
 		return
 	var speed := float(TILE) / MOVE_SECONDS
@@ -106,3 +130,21 @@ func _show_row() -> void:
 func _row() -> int:
 	var index := _directions.find(facing)
 	return index if index >= 0 else 0
+
+
+func _draw() -> void:
+	if strike_timer <= 0.0:
+		return
+	var progress := 1.0 - strike_timer / STRIKE_ANIM
+	var reach := 9.0 + 4.0 * (1.0 - absf(progress * 2.0 - 1.0))
+	var centre := Vector2(16, 16)
+	var colour := Color("6fbf73")
+	match strike_dir:
+		"right":
+			draw_line(centre + Vector2(reach, -5), centre + Vector2(reach + 4, 0), colour, 2.0)
+		"left":
+			draw_line(centre + Vector2(-reach, -5), centre + Vector2(-reach - 4, 0), colour, 2.0)
+		"up":
+			draw_line(centre + Vector2(-5, -reach), centre + Vector2(0, -reach - 4), colour, 2.0)
+		_:
+			draw_line(centre + Vector2(-5, reach), centre + Vector2(0, reach + 4), colour, 2.0)

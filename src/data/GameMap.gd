@@ -22,6 +22,7 @@ var doors: Dictionary = {}
 var anchors: Dictionary = {}
 
 var resolved_anchors: Dictionary = {}
+var resolved_objects: Dictionary = {}
 var decor_overrides: Dictionary = {}
 
 
@@ -126,6 +127,9 @@ func decor_value(tx: int, ty: int) -> int:
 ## Clear collision and swap decor for one resolved object.
 func mutate_object(raw_object: Dictionary) -> Array:
 	var changed: Array = []
+	var object_id := str(raw_object.get("id", ""))
+	if object_id != "":
+		resolved_objects[object_id] = true
 	var ox := int(raw_object.get("x", 0))
 	var oy := int(raw_object.get("y", 0))
 	var ow := maxi(1, int(raw_object.get("w", 1)))
@@ -233,3 +237,32 @@ func apply_saved_resolved(anchor_ids: Array) -> void:
 
 func resolved_anchor_ids() -> Array:
 	return resolved_anchors.keys()
+
+
+func resolved_object_ids() -> Array:
+	return resolved_objects.keys()
+
+
+func is_object_resolved(object_id: String) -> bool:
+	return object_id != "" and resolved_objects.has(object_id)
+
+
+## Resolve one world object exactly once. Returns true when it changed.
+func resolve_object(raw_object: Dictionary) -> bool:
+	var object_id := str(raw_object.get("id", ""))
+	if object_id != "" and resolved_objects.has(object_id):
+		return false
+	mutate_object(raw_object)
+	return true
+
+
+## Replay objects opened in an earlier session without new Tether or spells.
+func apply_saved_opened(object_ids: Array) -> void:
+	for raw_id in object_ids:
+		var object_id := str(raw_id)
+		if object_id == "" or resolved_objects.has(object_id):
+			continue
+		var raw_object: Variant = object_by_id(object_id)
+		if raw_object == null:
+			continue
+		resolve_object(raw_object)

@@ -16,13 +16,14 @@ const TILE := 32
 const VIEW_W := 640.0
 const VIEW_H := 360.0
 const DEFAULT_TETHER := 100.0
-const DEFAULT_DREAM := 5.0
+const DEFAULT_DREAM := 3.0
 
 var world: OmnyxWorld
 var map: OmnyxMap
 var map_view: OmnyxMapView
 var player: GridPlayer
 var companion: TrailCompanion
+var combat: OmnyxCombat
 var camera: Camera2D
 var hud: GameHUD
 var stage: StagePlayer
@@ -34,6 +35,9 @@ var world_id := ""
 var map_id := ""
 var flags: Dictionary = {}
 var resolved: Dictionary = {}
+var opened: Dictionary = {}
+var defeated: Dictionary = {}
+var safe_point: Dictionary = {}
 var tether := DEFAULT_TETHER
 var dream_stat := DEFAULT_DREAM
 var playtime := 0.0
@@ -47,6 +51,7 @@ var camera_pos := Vector2.ZERO
 var _transitioning := false
 var _companion_ready := false
 var _companion_id := ""
+var _respawn_pending := false
 
 
 func _ready() -> void:
@@ -76,8 +81,17 @@ func _build_scene() -> void:
 	entities.name = "Entities"
 	add_child(entities)
 
+	combat = OmnyxCombat.new()
+	combat.name = "Combat"
+	combat.z_index = 1
+	combat.setup(world)
+	entities.add_child(combat)
+	combat.map_mutated.connect(_on_map_mutated)
+	combat.enemy_killed.connect(_on_enemy_killed)
+
 	player = GridPlayer.new()
 	player.name = "Player"
+	player.z_index = 2
 	var player_sheet := world.resolve_asset(str(world.manifest.get("player_sprite", "")))
 	player.setup(player_sheet, world.sheet_meta(player_sheet))
 	entities.add_child(player)
@@ -86,6 +100,7 @@ func _build_scene() -> void:
 
 	companion = TrailCompanion.new()
 	companion.name = "Companion"
+	companion.z_index = 2
 	entities.add_child(companion)
 
 	camera = Camera2D.new()
@@ -153,9 +168,21 @@ func _load_game() -> bool:
 
 	flags = data.get("flags", {})
 	resolved = data.get("resolved", {})
+	opened = data.get("opened", {})
+	defeated = data.get("defeated", {})
+	safe_point = data.get("safe_point", {})
 	tether = float(data.get("tether", DEFAULT_TETHER))
 	dream_stat = float(data.get("dream", DEFAULT_DREAM))
 	playtime = float(data.get("playtime", 0.0))
+
+	player.health.hp = clampi(int(data.get("hp", player.health.maximum)), 1, player.health.maximum)
+	player.mana = clampi(int(data.get("mana", player.max_mana)), 0, player.max_mana)
+	var known_spells: Array = data.get("known_spells", [])
+	if combat != null:
+		combat.reset_spells()
+		combat.setup(world)
+		if known_spells is Array:
+			combat.add_spells_from_ids(known_spells)
 
 	var target_map := str(data.get("map", world.manifest.get("start_map", "")))
 	var x := int(data.get("x", world.manifest.get("start_x", 0)))
@@ -169,9 +196,17 @@ func _load_game() -> bool:
 func _new_game() -> void:
 	flags = {}
 	resolved = {}
+	opened = {}
+	defeated = {}
+	safe_point = {}
 	tether = DEFAULT_TETHER
 	dream_stat = DEFAULT_DREAM
 	playtime = 0.0
+	player.health.reset(true)
+	player.mana = player.max_mana
+	if combat != null:
+		combat.reset_spells()
+		combat.setup(world)
 
 	var start_map := str(world.manifest.get("start_map", ""))
 	var start_x := int(world.manifest.get("start_x", 0))
@@ -206,6 +241,7 @@ func _setup_companion() -> void:
 	var sheet := world.resolve_asset(str(character.get("sprite", "")))
 	var meta := world.sheet_meta(sheet)
 	companion.setup(sheet, meta, str(character.get("name", character_id)), character)
+	companion.health.reset(true)
 	companion.set_map(map)
 	companion.visible = true
 
@@ -230,9 +266,15 @@ func _change_map(target_map_id: String, x: int, y: int, facing: String) -> bool:
 
 	map = loaded
 	map_id = target_map_id
+	var saved_opened: Array = opened.get(map_id, [])
+	if saved_opened is Array:
+		map.apply_saved_opened(saved_opened)
 	var saved_ids: Array = resolved.get(map_id, [])
 	if saved_ids is Array:
 		map.apply_saved_resolved(saved_ids)
+
+	if not dream_active:
+		safe_point = {"map": map_id, "x": x, "y": y, "facing": facing}
 
 	map_view.set_map(map)
 	map_view.set_dream_intensity(1.0 if dream_active else 0.0)
@@ -250,13 +292,24 @@ func _change_map(target_map_id: String, x: int, y: int, facing: String) -> bool:
 			spot = Vector2i(x, y)
 		companion.snap_to(spot, facing)
 
+	if combat != null:
+		var defeated_ids: Array = defeated.get(map_id, [])
+		if defeated_ids is Array:
+			combat.on_map_enter(map, player, companion, defeated_ids)
+
 	camera_pos = _camera_target()
 	_apply_camera()
 	hud.location_text = str(map.data.get("name", map_id)).to_upper()
 	hud.objective_text = str(map.data.get("objective", "EXPLORE - INTERACT - REMEMBER"))
 	hud.tether = tether
 	hud.dream = dream_stat
+	hud.health = player.health.hp
+	hud.health_max = player.health.maximum
+	hud.mana = player.mana
+	hud.mana_max = player.max_mana
+	hud.spell_name = combat.spell_name() if combat != null else ""
 	hud.slot_text = "SLOT %d" % save_slot
+	hud.clear_message()
 	return true
 
 
@@ -274,9 +327,23 @@ func _process(delta: float) -> void:
 	playtime += delta
 	hud.tether = tether
 	hud.dream = dream_stat
+	hud.health = player.health.hp
+	hud.health_max = player.health.maximum
+	hud.mana = player.mana
+	hud.mana_max = player.max_mana
+	if combat != null:
+		hud.spell_name = combat.spell_name()
 
 	if not _transitioning:
 		_handle_input()
+	if not _transitioning and combat != null:
+		combat.update(delta, player, companion)
+		var notice := combat.take_notice()
+		if notice != "":
+			hud.show_message(notice, 2.6)
+
+	if combat != null and combat.player_defeated and not _respawn_pending:
+		_begin_respawn()
 
 	_update_camera(delta)
 	_refresh_prompt()
@@ -291,6 +358,11 @@ func _handle_input() -> void:
 		return
 	if dream_active and Input.is_action_just_pressed("wake"):
 		_wake()
+		return
+	if combat != null and Input.is_action_just_pressed("attack"):
+		combat.player_attack()
+	if combat != null and Input.is_action_just_pressed("cast"):
+		combat.player_cast()
 
 
 func _world_interact() -> void:
@@ -298,7 +370,7 @@ func _world_interact() -> void:
 	var target = map.object_at(front.x, front.y)
 	if target == null:
 		target = map.object_at(player.tx, player.ty)
-	if target == null:
+	if target == null or map.is_object_resolved(str(target.get("id", ""))):
 		return
 
 	match str(target.get("type", "")):
@@ -324,9 +396,12 @@ func _world_interact() -> void:
 func _enter_dream() -> void:
 	if dream_active:
 		return
+	player.sleep()
+	dream_stat = DEFAULT_DREAM
 	var dream_map := world.dream_map_id(map_id)
 	if dream_map == map_id:
-		hud.show_message("There is no dream on this map.", 2.5)
+		hud.show_message("You rest. Dream refilled.", 2.5)
+		_save_game()
 		return
 
 	dream_return = {
@@ -437,6 +512,8 @@ func _refresh_prompt() -> void:
 		var target = map.object_at(front.x, front.y)
 		if target == null:
 			target = map.object_at(player.tx, player.ty)
+		if target != null and map.is_object_resolved(str(target.get("id", ""))):
+			target = null
 		if target != null:
 			match str(target.get("type", "")):
 				"bed":
@@ -454,9 +531,34 @@ func _refresh_prompt() -> void:
 	hud.prompt_text = prompt
 
 
-func _on_player_stepped(_tile: Vector2i) -> void:
+func _on_player_stepped(tile: Vector2i) -> void:
 	if companion.visible:
 		companion.follow(player.trail())
+	_check_triggers(tile)
+
+
+func _check_triggers(tile: Vector2i) -> void:
+	if dream_active or stage_active or _transitioning:
+		return
+	var trigger = map.object_at(tile.x, tile.y, "trigger")
+	if trigger == null:
+		return
+
+	var once_flag := str(trigger.get("once_flag", ""))
+	if once_flag != "" and bool(flags.get(once_flag, false)):
+		return
+
+	var set_values: Dictionary = trigger.get("set", {})
+	for key in set_values.keys():
+		flags[str(key)] = set_values[key]
+	if once_flag != "":
+		flags[once_flag] = true
+
+	var stage_id := str(trigger.get("stage", ""))
+	if stage_id != "":
+		_start_stage(stage_id)
+	else:
+		_save_game()
 
 
 func _on_door_entered(door: Dictionary) -> void:
@@ -506,10 +608,69 @@ func _on_stage_finished(_stage_id: String, on_complete: Dictionary) -> void:
 	_save_game()
 
 
+func _on_map_mutated() -> void:
+	if map_view != null:
+		map_view.redraw()
+	_save_game()
+
+
+func _on_enemy_killed(enemy: OmnyxEnemy) -> void:
+	if enemy == null or not is_instance_valid(enemy) or dream_active:
+		return
+
+	var source: Dictionary = enemy.source_object
+	var object_id := str(source.get("id", ""))
+	if object_id != "":
+		var list: Array = defeated.get(map_id, [])
+		if not list.has(object_id):
+			list.append(object_id)
+		defeated[map_id] = list
+
+	var events: Dictionary = source.get("on_defeat", {})
+	var set_values: Dictionary = events.get("set", {})
+	for key in set_values.keys():
+		flags[str(key)] = set_values[key]
+
+	var granted: Array = events.get("grant_spells", [])
+	for raw_id in granted:
+		var spell := world.load_spell(str(raw_id))
+		if not spell.is_empty() and combat != null:
+			combat.add_spell(spell)
+
+	var message := str(events.get("message", ""))
+	if message != "":
+		hud.show_message(message, 4.0)
+	if combat != null:
+		hud.spell_name = combat.spell_name()
+	_save_game()
+
+
+func _begin_respawn() -> void:
+	_respawn_pending = true
+	player.locked = true
+	hud.show_message("You fall.", 2.4)
+	_fade_to(Callable(self, "_finish_respawn"))
+
+
+func _finish_respawn() -> void:
+	player.health.reset(true)
+	player.mana = player.max_mana
+	var target_map := str(safe_point.get("map", map_id))
+	var x := int(safe_point.get("x", player.tx))
+	var y := int(safe_point.get("y", player.ty))
+	var facing := str(safe_point.get("facing", player.facing))
+	_change_map(target_map, x, y, facing)
+	_respawn_pending = false
+	player.locked = false
+	hud.show_message("You wake at the last safe place.", 3.0)
+	_save_game()
+
+
 func _save_game() -> void:
 	if save_store == null or map == null or dream_active:
 		return
 	resolved[map_id] = map.resolved_anchor_ids()
+	opened[map_id] = map.resolved_object_ids()
 	var state := {
 		"map": map_id,
 		"x": player.tx,
@@ -518,6 +679,12 @@ func _save_game() -> void:
 		"playtime": playtime,
 		"flags": flags,
 		"resolved": resolved,
+		"opened": opened,
+		"defeated": defeated,
+		"safe_point": safe_point,
+		"known_spells": combat.known_spell_ids() if combat != null else [],
+		"hp": player.health.hp,
+		"mana": player.mana,
 		"tether": tether,
 		"dream": dream_stat,
 		"party": [] if not _companion_ready else [_companion_id],
@@ -557,7 +724,8 @@ func _update_camera(delta: float) -> void:
 func _apply_camera() -> void:
 	if camera == null:
 		return
-	camera.position = (camera_pos + Vector2(VIEW_W * 0.5, VIEW_H * 0.5)).round()
+	var shake := combat.shake_offset() if combat != null else Vector2.ZERO
+	camera.position = (camera_pos + Vector2(VIEW_W * 0.5, VIEW_H * 0.5)).round() + shake
 
 
 func _set_dream_overlay(enabled: bool) -> void:
@@ -589,6 +757,8 @@ func _bind_input() -> void:
 	_bind_action("move_right", [KEY_D, KEY_RIGHT])
 	_bind_action("interact", [KEY_E])
 	_bind_action("wake", [KEY_Q])
+	_bind_action("attack", [KEY_J, KEY_Z])
+	_bind_action("cast", [KEY_K, KEY_X])
 	_bind_action("stage_advance", [KEY_ENTER, KEY_SPACE])
 	_bind_action("fullscreen", [KEY_F11])
 

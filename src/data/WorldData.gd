@@ -101,3 +101,15 @@ func load_character(character_id: String) -> Dictionary:
 	if character_id == "":
 		return {}
 	return read_json(root_dir.path_join("characters").path_join(character_id + ".json"))
+
+
+func load_enemy(enemy_id: String) -> Dictionary:
+	if enemy_id == "":
+		return {}
+	return read_json(root_dir.path_join("enemies").path_join(enemy_id + ".json"))
+
+
+func load_spell(spell_id: String) -> Dictionary:
+	if spell_id == "":
+		return {}
+	return read_json(root_dir.path_join("spells").path_join(spell_id + ".json"))

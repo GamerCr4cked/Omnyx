@@ -120,7 +120,7 @@ func _draw_object(raw_object: Dictionary) -> void:
 				draw_arc(centre, 10.0 + pulse, 0.0, TAU, 28, Color(0.82, 1.0, 1.0, 1.0), 2.0, true)
 				draw_circle(centre, 3.0, Color(0.92, 1.0, 1.0, 1.0))
 		"bramble":
-			if not _real_object_resolved(raw_object):
+			if not _real_object_resolved(raw_object) and not game_map.is_object_resolved(str(raw_object.get("id", ""))):
 				_draw_tile(x, y, "bramble")
 		"bed":
 			_draw_tile(x, y, "bed")

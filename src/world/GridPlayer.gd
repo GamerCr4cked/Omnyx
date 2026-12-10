@@ -9,6 +9,10 @@ signal door_entered(door: Dictionary)
 
 const TILE := 32
 const MOVE_SECONDS := 0.115
+const MAX_HP := 20
+const MAX_MANA := 10
+const ATTACK_ANIM := 0.18
+const CAST_ANIM := 0.22
 
 var game_map: OmnyxMap
 var tx := 0
@@ -16,6 +20,14 @@ var ty := 0
 var facing := "down"
 var locked := false
 var moving := false
+
+var health: OmnyxHealth = OmnyxHealth.new(MAX_HP)
+var mana := MAX_MANA
+var max_mana := MAX_MANA
+var attack_timer := 0.0
+var cast_timer := 0.0
+var attack_dir := "down"
+var cast_dir := "down"
 
 var _target := Vector2.ZERO
 var _target_tile := Vector2i.ZERO
@@ -30,6 +42,7 @@ func setup(sheet_path: String, meta: Dictionary) -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
 	_sprite.centered = false
+	_sprite.show_behind_parent = true
 	if sheet_path != "":
 		_sprite.texture = load(sheet_path)
 	_sprite.hframes = maxi(1, int(meta.get("columns", 3)))
@@ -54,6 +67,8 @@ func place_at(x: int, y: int, direction: String = "down") -> void:
 	_target = position
 	_target_tile = Vector2i(tx, ty)
 	moving = false
+	attack_timer = 0.0
+	cast_timer = 0.0
 	_set_idle_frame()
 
 
@@ -65,7 +80,37 @@ func trail() -> Array[Vector2i]:
 	return _trail
 
 
+func sleep() -> void:
+	health.reset(true)
+
+
+func spend_mana(amount: int) -> bool:
+	if amount > mana:
+		return false
+	mana -= amount
+	return true
+
+
+func start_attack() -> void:
+	attack_timer = ATTACK_ANIM
+	attack_dir = facing
+	queue_redraw()
+
+
+func start_cast() -> void:
+	cast_timer = CAST_ANIM
+	cast_dir = facing
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
+	health.tick(delta)
+	attack_timer = maxf(0.0, attack_timer - delta)
+	cast_timer = maxf(0.0, cast_timer - delta)
+	_update_flash()
+	if attack_timer > 0.0 or cast_timer > 0.0 or health.flash > 0.0:
+		queue_redraw()
+
 	if moving:
 		_advance(delta)
 	elif not locked:
@@ -166,3 +211,36 @@ func _row() -> int:
 	if index < 0:
 		return 0
 	return index
+
+
+func _update_flash() -> void:
+	if _sprite == null:
+		return
+	var flash_on := health.flash > 0.0 and int(health.flash * 40.0) % 2 == 0
+	_sprite.modulate = Color(1.55, 0.95, 1.10) if flash_on else Color.WHITE
+
+
+func _draw() -> void:
+	if attack_timer > 0.0:
+		var progress := 1.0 - attack_timer / ATTACK_ANIM
+		var reach := 10.0 + 5.0 * (1.0 - absf(progress * 2.0 - 1.0))
+		var centre := Vector2(16, 16)
+		var colour := Color("f2c14e")
+		match attack_dir:
+			"right":
+				draw_line(centre + Vector2(reach, -7), centre + Vector2(reach + 5, 0), colour, 2.0)
+				draw_line(centre + Vector2(reach + 5, 0), centre + Vector2(reach, 7), colour, 2.0)
+			"left":
+				draw_line(centre + Vector2(-reach, -7), centre + Vector2(-reach - 5, 0), colour, 2.0)
+				draw_line(centre + Vector2(-reach - 5, 0), centre + Vector2(-reach, 7), colour, 2.0)
+			"up":
+				draw_line(centre + Vector2(-7, -reach), centre + Vector2(0, -reach - 5), colour, 2.0)
+				draw_line(centre + Vector2(0, -reach - 5), centre + Vector2(7, -reach), colour, 2.0)
+			_:
+				draw_line(centre + Vector2(-7, reach), centre + Vector2(0, reach + 5), colour, 2.0)
+				draw_line(centre + Vector2(0, reach + 5), centre + Vector2(7, reach), colour, 2.0)
+	elif cast_timer > 0.0:
+		var step := Vector2(_delta(cast_dir))
+		var point := Vector2(16, 16) + step * 17.0
+		draw_circle(point, 3.0, Color("e07a3a"))
+		draw_circle(point, 1.0, Color("f2c14e"))
