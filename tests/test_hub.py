@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+
+import pygame
 from pathlib import Path
 
 from game.core.paths import WORLDS_DIR
@@ -17,6 +19,9 @@ class HubApp(FakeApp):
         super().__init__()
         self.scene = None
         self.running = True
+
+    def window_to_canvas(self, position):
+        return position
 
     def set_scene(self, scene):
         if self.scene is not None:
@@ -36,6 +41,27 @@ class HubFlowTests(unittest.TestCase):
             index for index, world in enumerate(hub.worlds)
             if world.manifest.id == "exile"
         )
+
+
+    def test_mouse_selects_save_slot_and_launches_in_same_app(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = HubApp()
+            hub = HubScene(app, SaveStore(Path(folder)))
+            app.scene = hub
+            hub.on_enter()
+
+            slot_rect = hub.slot_rects[1]
+            hub.handle(pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN, button=1, pos=slot_rect.center
+            ))
+            self.assertEqual(hub.slot, 2)
+
+            hub.handle(pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN, button=1, pos=hub.play_rect.center
+            ))
+            self.assertIsInstance(app.scene, WorldScene)
+            self.assertIs(app.scene.app, app)
+            self.assertEqual(app.scene._save_slot, 2)
 
     def test_hub_new_game_save_quit_and_continue(self):
         with tempfile.TemporaryDirectory() as folder:
