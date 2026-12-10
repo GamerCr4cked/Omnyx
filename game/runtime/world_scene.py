@@ -274,6 +274,8 @@ class WorldScene(Scene):
         self.combat.on_map_enter(game_map, renderer, self.player, self.party)
         if map_id == "road" and self.combat.enemies:
             self.set_flag("wolf_tutorial_started", True)
+        if map_id == "town_hall":
+            self.set_flag("hall_entered", True)
         if not self.dream_active:
             self.safe_point = (map_id, tx, ty, facing)
         self.camera.set_bounds(game_map.pixel_width, game_map.pixel_height)
@@ -485,6 +487,11 @@ class WorldScene(Scene):
                 return self.story.busy
             return False
         if obj.type == "sign":
+            set_flag = str(obj.get("set_flag", ""))
+            if set_flag:
+                self.set_flag(set_flag, True)
+                if all(self.get_flag(key, False) for key in ("examined_notes", "examined_workbench", "examined_window")):
+                    self.set_flag("house_clues_complete", True)
             quest_id = str(obj.get("quest", ""))
             if quest_id and self.start_quest(quest_id):
                 self.party_message = f"Quest started: {quest_id.replace('_', ' ').title()}."
@@ -540,6 +547,21 @@ class WorldScene(Scene):
                 item for item in joined
                 if isinstance(item, str) and item in self.party.characters
             )
+
+        if self.get_flag("intro_seen", False) and self.quest_journal.status("arc1_main") == "locked":
+            self.start_quest("arc1_main")
+        if self.quest_journal.status("arc1_main") == "active":
+            step = self.quest_journal.current_step("arc1_main")
+            if step is not None:
+                step_id = step.get("id")
+                ready = (
+                    (step_id == "inspect_house" and self.get_flag("house_clues_complete", False))
+                    or (step_id == "face_accusation" and self.get_flag("accusation_resolved", False))
+                    or (step_id == "survive_wolf" and self.get_flag("wolf_fight_complete", False))
+                    or (step_id == "reach_camp" and self.get_flag("camp_scene_seen", False))
+                )
+                if ready:
+                    self.complete_quest_step("arc1_main")
 
         if (self.get_flag("accusation_resolved", False)
                 and not self.get_flag("exile_sequence_seen", False)
