@@ -212,6 +212,8 @@ class StoryDirector:
     def _set(self) -> dict[str, Any]:
         stage = self.stage or {}
         set_id = stage.get("set", "")
+        if not isinstance(set_id, str) or not set_id.replace("_", "").isalnum():
+            return {}
         path = self.world.path / "stages" / f"{set_id}.json"
         if not path.is_file():
             return {}
@@ -242,11 +244,28 @@ class StoryDirector:
         set_data = self._set()
         sky = set_data.get("sky", [18, 23, 39])
         far = set_data.get("far", [31, 42, 58])
+        mid = set_data.get("mid", [23, 31, 46])
         ground = set_data.get("ground", [17, 20, 28])
+        foreground = set_data.get("foreground", [8, 11, 18])
+        shot = self.stage["shots"][self.shot_index]
+        camera = str(shot.get("camera", "hold"))
+        drift = int(min(14.0, self.shot_timer * 8.0))
+        shift = -drift if camera == "pan_left" else drift if camera == "pan_right" else 0
+        if camera == "push_in":
+            shift = int(min(10.0, self.shot_timer * 5.0))
+        elif camera == "pull_out":
+            shift = -int(min(10.0, self.shot_timer * 5.0))
+        elif camera == "drift":
+            shift = int((self.shot_timer * 3.0) % 7) - 3
         canvas.fill(tuple(sky) if isinstance(sky, list) and len(sky) == 3 else (18, 23, 39))
-        pygame.draw.polygon(canvas, tuple(far) if isinstance(far, list) and len(far) == 3 else (31, 42, 58),
-                            [(0, 218), (90, 145), (190, 210), (330, 132), (470, 205), (560, 155), (640, 215), (640, 360), (0, 360)])
-        pygame.draw.rect(canvas, tuple(ground) if isinstance(ground, list) and len(ground) == 3 else (17, 20, 28), (0, 250, 640, 110))
+        far_colour = tuple(far) if isinstance(far, list) and len(far) == 3 else (31, 42, 58)
+        mid_colour = tuple(mid) if isinstance(mid, list) and len(mid) == 3 else (23, 31, 46)
+        ground_colour = tuple(ground) if isinstance(ground, list) and len(ground) == 3 else (17, 20, 28)
+        front_colour = tuple(foreground) if isinstance(foreground, list) and len(foreground) == 3 else (8, 11, 18)
+        pygame.draw.polygon(canvas, far_colour, [(0, 218), (90 + shift // 3, 145), (190, 210), (330 + shift // 4, 132), (470, 205), (560 + shift // 3, 155), (640, 215), (640, 360), (0, 360)])
+        pygame.draw.polygon(canvas, mid_colour, [(0, 248), (105 + shift // 2, 194), (210, 238), (355 + shift // 2, 178), (510, 236), (640, 190), (640, 360), (0, 360)])
+        pygame.draw.rect(canvas, ground_colour, (0, 250, 640, 110))
+        pygame.draw.polygon(canvas, front_colour, [(0, 330), (105, 306), (210, 334), (370, 310), (500, 338), (640, 316), (640, 360), (0, 360)])
         cast = self.stage.get("cast", {})
         slots = {"back": (105, 204, 1), "mid": (235, 218, 2), "front": (365, 230, 3)}
         if isinstance(cast, dict):
@@ -256,10 +275,12 @@ class StoryDirector:
                 x, y, scale = slots.get(depth, slots["mid"])
                 sheet = self._sheet(character_id)
                 if sheet is not None:
-                    canvas.blit(sheet.frame(0, 0), (x, y))
+                    frame = sheet.frame(0, 0)
+                    if scale > 1:
+                        frame = pygame.transform.scale(frame, (TILE * scale, TILE * scale))
+                    canvas.blit(frame, (x - (frame.get_width() - TILE) // 2, y - (frame.get_height() - TILE)))
                 else:
                     pygame.draw.rect(canvas, (8, 10, 17), (x, y, 28, 42))
-        shot = self.stage["shots"][self.shot_index]
         focus = shot.get("focus", "")
         if focus == "ren":
             focus_x = 505
@@ -275,6 +296,10 @@ class StoryDirector:
         pygame.draw.ellipse(canvas, (71, 44, 29), (fire_x - 32, 285, 64, 12))
         pygame.draw.polygon(canvas, (218, 107, 48), [(fire_x, 248), (fire_x - 10, 281), (fire_x + 8, 281)])
         pygame.draw.polygon(canvas, (255, 196, 106), [(fire_x, 259), (fire_x - 4, 280), (fire_x + 4, 280)])
+        for index in range(7):
+            px = (index * 83 + int(self.shot_timer * (22 + index * 2))) % 640
+            py = 236 - ((index * 19 + int(self.shot_timer * 26)) % 76)
+            pygame.draw.circle(canvas, (206, 126, 66), (px, py), 1)
         title = str(self.stage.get("title", self.stage_id)).upper()
         self.app.font_dim.draw(canvas, title, 18, 14)
         line = shot
