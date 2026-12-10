@@ -84,8 +84,12 @@ class App:
                 if self.selftest_frames and self.frames >= self.selftest_frames:
                     self.running = False
         finally:
-            pygame.quit()
-            log.info("omnyx stopped after %d frames", self.frames)
+            try:
+                if self.scene is not None:
+                    self.scene.on_exit()
+            finally:
+                pygame.quit()
+                log.info("omnyx stopped after %d frames", self.frames)
 
     def _sample_frame(self, dt: float) -> None:
         self._frame_ms = dt * 1000.0
@@ -116,10 +120,6 @@ class App:
                 if event.key == pygame.K_F3:
                     self.debug = not self.debug
                     continue
-                if event.key == pygame.K_ESCAPE:
-                    self.running = False
-                    continue
-
             self.input.handle(event)
             if self.scene is not None:
                 self.scene.handle(event)

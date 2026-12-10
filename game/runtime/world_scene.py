@@ -16,6 +16,8 @@ from ..core.scene import Scene
 from ..sdk.loader import World
 from ..sdk.schema import MapObject
 from ..sdk.spells import load_spells
+from .save import SaveError, SaveStore
+from ..sdk.quests import QuestJournal
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .combat.combat import Combat
@@ -51,6 +53,9 @@ class WorldScene(Scene):
         "dream_active", "dream_timer", "dream_overlay_timer",
         "dream_return_point", "map_cache",
         "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
+        "_save_store", "_save_slot", "_save_data", "_visited_maps", "_playtime",
+        "_ready", "_paused", "_pause_index", "_pause_page",
+        "quest_journal", "item_defs",
     )
 
     def __init__(
@@ -61,6 +66,9 @@ class WorldScene(Scene):
         start_x: int | None = None,
         start_y: int | None = None,
         start_facing: str | None = None,
+        save_data: dict | None = None,
+        save_store: SaveStore | None = None,
+        save_slot: int = 1,
     ) -> None:
         super().__init__(app)
         self.world = world
@@ -103,23 +111,110 @@ class WorldScene(Scene):
         self.tether_hooks_pending: list[str] = []
         self.autowalk_steps = 0
         self.autowalk_dir = (0, 0)
+        self._save_store = save_store or SaveStore()
+        self._save_slot = save_slot
+        self._save_data = dict(save_data or {})
+        for key in ("flags", "items", "moods", "quests", "quest_progress"):
+            if not isinstance(self._save_data.get(key), dict):
+                self._save_data[key] = {}
+        xp = self._save_data.get("xp", 0)
+        if not isinstance(xp, int) or isinstance(xp, bool):
+            self._save_data["xp"] = 0
+        for quest_id, progress in list(self._save_data["quest_progress"].items()):
+            if not isinstance(progress, dict):
+                self._save_data["quest_progress"].pop(quest_id, None)
+                continue
+            step = progress.get("step", 0)
+            if not isinstance(step, int) or isinstance(step, bool) or step < 0:
+                progress["step"] = 0
+            choices = progress.get("choices", [])
+            if not isinstance(choices, list) or not all(isinstance(item, str) for item in choices):
+                progress["choices"] = []
+        self.quest_journal = QuestJournal(world.load_quests(), self._save_data)
+        self.item_defs = world.load_items()
+        visited = self._save_data.get("visited_maps", [])
+        self._visited_maps = {item for item in visited if isinstance(item, str)} if isinstance(visited, list) else set()
+        playtime = self._save_data.get("playtime", 0.0)
+        self._playtime = max(0.0, float(playtime)) if isinstance(playtime, (int, float)) else 0.0
+        self._ready = False
+        self._paused = False
+        self._pause_index = 0
+        self._pause_page = ""
 
     # -- lifecycle ------------------------------------------------------------
     def on_enter(self) -> None:
         manifest = self.world.manifest
-        map_id = self._start_map or manifest.start_map
+        saved_map = self._save_data.get("map")
+        map_id = self._start_map or (
+            saved_map if isinstance(saved_map, str) and saved_map in self.world.map_ids()
+            else manifest.start_map
+        )
 
         if self._start_x is not None and self._start_y is not None:
             x, y = self._start_x, self._start_y
+        elif map_id == saved_map:
+            x = self._save_data.get("x", manifest.start_x)
+            y = self._save_data.get("y", manifest.start_y)
+            if not isinstance(x, int) or isinstance(x, bool): x = manifest.start_x
+            if not isinstance(y, int) or isinstance(y, bool): y = manifest.start_y
         elif map_id == manifest.start_map:
             x, y = manifest.start_x, manifest.start_y
         else:
             x, y = self._map_spawn(map_id)
         facing = self._start_facing or (
-            manifest.start_facing if map_id == manifest.start_map else "down"
+            self._save_data.get("facing", manifest.start_facing)
+            if map_id == saved_map else
+            (manifest.start_facing if map_id == manifest.start_map else "down")
         )
+        if facing not in DIRECTION_ROWS:
+            facing = "down"
+
+        party_data = self._save_data.get("party", {})
+        if isinstance(party_data, dict):
+            joined = party_data.get("joined")
+            if isinstance(joined, list):
+                self.party.joined = {item for item in joined if isinstance(item, str) and item in self.party.characters}
+            moods = party_data.get("moods", {})
+            if isinstance(moods, dict):
+                for character_id, values in moods.items():
+                    if character_id in self.party.moods and isinstance(values, dict):
+                        for mood in ("trust", "warmth", "tension"):
+                            value = values.get(mood)
+                            if isinstance(value, int) and not isinstance(value, bool):
+                                self.party.moods[character_id][mood] = max(0, min(10, value))
+            self.party.hold = bool(party_data.get("hold", False))
+        self.quest_journal.state["moods"] = self.party.moods
+
+        stack = self._save_data.get("return_stack", [])
+        if isinstance(stack, list):
+            for entry in stack[-RETURN_STACK_LIMIT:]:
+                if (isinstance(entry, list) and len(entry) == 4
+                        and isinstance(entry[0], str) and entry[0] in self.world.map_ids()
+                        and all(isinstance(v, int) and not isinstance(v, bool) for v in entry[1:3])
+                        and isinstance(entry[3], str) and entry[3] in DIRECTION_ROWS):
+                    self.return_stack.append((entry[0], entry[1], entry[2], entry[3]))
 
         self._enter_map(map_id, x, y, facing)
+        if self.player is not None:
+            hp = self._save_data.get("hp", self.player.health.maximum)
+            mana = self._save_data.get("mana", self.player.max_mana)
+            dream = self._save_data.get("dream", self.player.dream.maximum)
+            tether = self._save_data.get("tether", self.player.tether.maximum)
+            for key, value, maximum in (
+                ("hp", hp, self.player.health.maximum),
+                ("mana", mana, self.player.max_mana),
+                ("dream", dream, self.player.dream.maximum),
+                ("tether", tether, self.player.tether.maximum),
+            ):
+                if not isinstance(value, int) or isinstance(value, bool):
+                    value = maximum
+                value = max(0, min(maximum, value))
+                if key == "hp": self.player.health.hp = max(1, value)
+                elif key == "mana": self.player.mana = value
+                elif key == "dream": self.player.dream.current = value
+                else: self.player.tether.current = value
+        self._ready = True
+        self._save_game()
 
     def _map_spawn(self, map_id: str) -> tuple[int, int]:
         """A sane fallback for a dev jump into a map with no coordinates."""
@@ -137,7 +232,9 @@ class WorldScene(Scene):
         cached = self.map_cache.get(map_id)
         if cached is None:
             data = self.world.load_map(map_id)
+            self._restore_map_state(data, map_id)
             game_map = GameMap(data)
+            self._restore_runtime_map_state(game_map, map_id)
             palette_override = "dream_cold" if data.type == "dream" else None
             renderer = MapRenderer(game_map, self.atlas, palette_override)
             self.map_cache[map_id] = (game_map, renderer)
@@ -160,6 +257,7 @@ class WorldScene(Scene):
             self.dream_timer = 0.0
 
         self.map_id = map_id
+        self._visited_maps.add(map_id)
         self.game_map = game_map
         self.renderer = renderer
         if self.player is None:
@@ -180,6 +278,8 @@ class WorldScene(Scene):
             "entered '%s' at (%d,%d) facing %s with %d companion%s",
             map_id, tx, ty, facing, companions, "" if companions == 1 else "s",
         )
+        if self._ready:
+            self._save_game(autosave=True)
 
     @staticmethod
     def _first_open(game_map: GameMap) -> tuple[int, int]:
@@ -190,6 +290,7 @@ class WorldScene(Scene):
         return 0, 0
 
     def _travel(self) -> None:
+        self._save_game(autosave=True)
         door = self.pending_door
         self.pending_door = None
         if door is None:
@@ -244,6 +345,14 @@ class WorldScene(Scene):
     def update(self, dt: float) -> None:
         if self.player is None or self.game_map is None:
             return
+        if self._paused:
+            self._update_pause()
+            return
+        if self.app.input.hit(pygame.K_ESCAPE):
+            self._paused = True
+            self._pause_page = ""
+            return
+        self._playtime += dt
 
         if self.location_timer > 0.0:
             self.location_timer = max(0.0, self.location_timer - dt)
@@ -451,6 +560,7 @@ class WorldScene(Scene):
                 for hook in crossed:
                     self._trigger_tether_hook(hook)
             self.dream_overlay_timer = 3.0
+            self._save_game(autosave=True)
         else:
             self.party_message = "You wake. The room is just as you left it."
             self.party_message_timer = 2.5
@@ -509,6 +619,260 @@ class WorldScene(Scene):
         self._draw_mood_panel(canvas)
         self.combat.draw_hud(canvas, self.app.font_dim)
         self.fade.draw(canvas)
+        if self._paused:
+            self._draw_pause(canvas)
+
+    # -- M5 persistence and pause menu --------------------------------------
+    def on_exit(self) -> None:
+        self._save_game()
+        self._save_game(autosave=True)
+
+    def _restore_map_state(self, data, map_id: str) -> None:
+        """Reapply validated mutable map data captured by the save slot."""
+        states = self._save_data.get("map_states", {})
+        state = states.get(map_id) if isinstance(states, dict) else None
+        if not isinstance(state, dict):
+            return
+        layers = state.get("layers", {})
+        if isinstance(layers, dict):
+            for name in ("ground", "decor", "collision"):
+                values = layers.get(name)
+                valid_values = (
+                    isinstance(values, list)
+                    and len(values) == data.width * data.height
+                    and all(isinstance(v, int) and not isinstance(v, bool) for v in values)
+                )
+                if valid_values and name == "collision":
+                    valid_values = all(v in (0, 1) for v in values)
+                elif valid_values:
+                    valid_values = all(-1 <= v < len(data.palette) for v in values)
+                if valid_values:
+                    data.layers[name] = list(values)
+        objects = state.get("objects")
+        if isinstance(objects, list):
+            restored = []
+            for item in objects:
+                if not isinstance(item, dict):
+                    continue
+                kind, object_id = item.get("type"), item.get("id")
+                x, y = item.get("x"), item.get("y")
+                w, h = item.get("w", 1), item.get("h", 1)
+                extra = item.get("data", {})
+                if (not isinstance(kind, str) or not isinstance(object_id, str)
+                        or not all(isinstance(v, int) and not isinstance(v, bool) for v in (x, y, w, h))
+                        or not isinstance(extra, dict) or x < 0 or y < 0
+                        or w < 1 or h < 1 or x + w > data.width or y + h > data.height):
+                    continue
+                restored.append(MapObject(kind, object_id, x, y, w, h, dict(extra)))
+            data.objects = restored
+
+    def set_flag(self, name: str, value) -> None:
+        """Set a world flag; conditions and quest unlocks read this shared store."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("flag name must be a non-empty string")
+        self.quest_journal.state["flags"][name] = value
+
+    def get_flag(self, name: str, default=None):
+        return self.quest_journal.state["flags"].get(name, default)
+
+    def give_item(self, item_id: str, amount: int = 1) -> bool:
+        """Add a stackable world item. Item counts are keyed by item id."""
+        if item_id not in self.item_defs or not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+            return False
+        inventory = self.quest_journal.state["items"]
+        current = inventory.get(item_id, 0)
+        if not isinstance(current, int) or isinstance(current, bool):
+            current = 0
+        inventory[item_id] = max(0, current) + amount
+        return True
+
+    def remove_item(self, item_id: str, amount: int = 1) -> bool:
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+            return False
+        inventory = self.quest_journal.state["items"]
+        count = inventory.get(item_id, 0)
+        if not isinstance(count, int) or count < amount:
+            return False
+        if count == amount:
+            inventory.pop(item_id, None)
+        else:
+            inventory[item_id] = count - amount
+        return True
+
+    def start_quest(self, quest_id: str) -> bool:
+        return self.quest_journal.start(quest_id)
+
+    def complete_quest_step(self, quest_id: str, choice: str | None = None) -> bool:
+        return self.quest_journal.complete_step(quest_id, choice)
+
+    def _restore_runtime_map_state(self, game_map: GameMap, map_id: str) -> None:
+        states = self._save_data.get("map_states", {})
+        state = states.get(map_id) if isinstance(states, dict) else None
+        if not isinstance(state, dict):
+            return
+        collision = state.get("collision")
+        if (isinstance(collision, list)
+                and len(collision) == game_map.width * game_map.height
+                and all(isinstance(v, int) and not isinstance(v, bool) and v in (0, 1) for v in collision)):
+            game_map.collision = bytearray(collision)
+        resolved = state.get("resolved", [])
+        if isinstance(resolved, list):
+            game_map.resolved = {value for value in resolved if isinstance(value, str)}
+        overrides = state.get("decor_overrides", [])
+        if isinstance(overrides, list):
+            for entry in overrides:
+                if (isinstance(entry, list) and len(entry) == 3
+                        and all(isinstance(v, int) and not isinstance(v, bool) for v in entry)):
+                    x, y, value = entry
+                    if game_map.in_bounds(x, y) and -1 <= value < len(game_map.data.palette):
+                        game_map.decor_overrides[(x, y)] = value
+
+    def save_arc_boundary(self) -> None:
+        """Hook for story progression to force an autosave at an arc boundary."""
+        self._save_game(autosave=True)
+
+    def _save_game(self, autosave: bool = False) -> None:
+        if not self._ready or self.player is None or self.dream_active:
+            return
+        state = dict(self._save_data)
+        state.update({
+            "map": self.map_id,
+            "x": self.player.tx,
+            "y": self.player.ty,
+            "facing": self.player.facing,
+            "hp": self.player.health.hp,
+            "mana": self.player.mana,
+            "dream": self.player.dream.current,
+            "tether": self.player.tether.current,
+            "playtime": round(self._playtime, 2),
+            "visited_maps": sorted(self._visited_maps),
+            "map_states": {
+                key: {
+                    "layers": {
+                        "ground": list(game_map.data.ground),
+                        "decor": list(game_map.data.decor),
+                        "collision": list(game_map.collision),
+                    },
+                    "collision": list(game_map.collision),
+                    "resolved": sorted(game_map.resolved),
+                    "decor_overrides": [
+                        [x, y, value] for (x, y), value in game_map.decor_overrides.items()
+                    ],
+                    "objects": [
+                        {"type": obj.type, "id": obj.id, "x": obj.x, "y": obj.y,
+                         "w": obj.w, "h": obj.h, "data": dict(obj.data)}
+                        for obj in game_map.data.objects
+                    ],
+                }
+                for key, (game_map, _renderer) in self.map_cache.items()
+            },
+            "return_stack": [list(entry) for entry in self.return_stack],
+            "party": {
+                "joined": sorted(self.party.joined),
+                "moods": {key: dict(value) for key, value in self.party.moods.items()},
+                "hold": self.party.hold,
+            },
+            "flags": dict(self.quest_journal.state["flags"]),
+            "items": dict(self.quest_journal.state["items"]),
+            "quests": dict(self.quest_journal.state["quests"]),
+            "quest_progress": dict(self.quest_journal.state["quest_progress"]),
+            "xp": self.quest_journal.state["xp"],
+            "moods": {key: dict(value) for key, value in self.party.moods.items()},
+        })
+        try:
+            target_slot = 0 if autosave else self._save_slot
+            self._save_store.save(self.world.manifest.id, target_slot, state)
+            self._save_data.clear()
+            self._save_data.update(state)
+            self.quest_journal.state = self._save_data
+        except SaveError as exc:
+            log.error("save failed: %s", exc)
+            self.party_message = "Save failed. Check available disk space."
+            self.party_message_timer = 3.0
+
+    def _update_pause(self) -> None:
+        keys = self.app.input
+        if keys.hit(pygame.K_ESCAPE):
+            if self._pause_page:
+                self._pause_page = ""
+            else:
+                self._paused = False
+            return
+        if self._pause_page:
+            if keys.hit(pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_e):
+                self._pause_page = ""
+            return
+        entries = ("RESUME", "SAVE + WORLD HUB", "JOURNAL", "PARTY", "ITEMS", "MAP", "OPTIONS", "SAVE + QUIT")
+        if keys.hit(pygame.K_UP, pygame.K_w):
+            self._pause_index = (self._pause_index - 1) % len(entries)
+        if keys.hit(pygame.K_DOWN, pygame.K_s):
+            self._pause_index = (self._pause_index + 1) % len(entries)
+        if keys.hit(pygame.K_RETURN, pygame.K_KP_ENTER):
+            choice = entries[self._pause_index]
+            if choice == "RESUME":
+                self._paused = False
+            elif choice == "SAVE + WORLD HUB":
+                self._save_game()
+                from ..hub.hub_scene import HubScene
+                self.app.set_scene(HubScene(self.app, self._save_store))
+            elif choice == "SAVE + QUIT":
+                self._save_game()
+                self.app.running = False
+            else:
+                self._pause_page = choice
+
+    def _draw_pause(self, canvas: pygame.Surface) -> None:
+        shade = pygame.Surface((640, 360), pygame.SRCALPHA)
+        shade.fill((5, 5, 12, 205))
+        canvas.blit(shade, (0, 0))
+        panel = pygame.Rect(150, 38, 340, 284)
+        pygame.draw.rect(canvas, rgb("night"), panel)
+        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
+        if self._pause_page:
+            self.app.font_big.draw_centred(canvas, self._pause_page, 320, 55)
+            lines: list[str] = []
+            if self._pause_page == "JOURNAL":
+                quests = self.quest_journal.state["quests"]
+                for quest_id, status in quests.items():
+                    definition = self.quest_journal.definitions.get(quest_id, {})
+                    title = str(definition.get("title", quest_id))
+                    lines.append(f"{status.upper()}: {title}")
+                    if status == "active":
+                        step = self.quest_journal.current_step(quest_id)
+                        if step:
+                            lines.append("  " + str(step.get("text", step.get("id", ""))))
+                if not lines:
+                    lines = ["No quests recorded yet."]
+            elif self._pause_page == "PARTY":
+                lines = [f"{key.upper()}  T{m.get('trust', 0)} W{m.get('warmth', 0)} N{m.get('tension', 0)}"
+                         for key, m in self.party.moods.items()]
+                lines.insert(0, "JOINED: " + (", ".join(sorted(self.party.joined)) or "NONE"))
+            elif self._pause_page == "ITEMS":
+                items = self.quest_journal.state["items"]
+                for item_id, count in items.items():
+                    definition = self.item_defs.get(item_id)
+                    name = definition.name if definition else item_id
+                    lines.append(f"{name}: {count}")
+                if not lines:
+                    lines = ["Your inventory is empty."]
+            elif self._pause_page == "MAP":
+                lines = ["CURRENT: " + self.map_id] + ["VISITED: " + name for name in sorted(self._visited_maps)]
+            elif self._pause_page == "OPTIONS":
+                lines = ["WASD / ARROWS  MOVE", "J / Z  ATTACK", "K / X  CAST", "E  INTERACT / DREAM", "Q  PARTY HOLD", "F3  DEBUG OVERLAY", "DISPLAY OPTIONS ARRIVE IN M12"]
+            if not lines:
+                lines = ["Nothing recorded yet."]
+            for index, line in enumerate(lines[:14]):
+                self.app.font_dim.draw(canvas, line[:54], 174, 91 + index * 14)
+            self.app.font_dim.draw_centred(canvas, "ENTER / BACKSPACE / ESC TO RETURN", 320, 294)
+            return
+        self.app.font_big.draw_centred(canvas, "PAUSED", 320, 55)
+        entries = ("RESUME", "SAVE + WORLD HUB", "JOURNAL", "PARTY", "ITEMS", "MAP", "OPTIONS", "SAVE + QUIT")
+        for index, label in enumerate(entries):
+            y = 88 + index * 25
+            colour = "gold" if index == self._pause_index else "bone"
+            font = self.app.font if index != self._pause_index else self.app.font_big
+            font.draw_centred(canvas, ("> " if index == self._pause_index else "") + label, 320, y)
+        self.app.font_dim.draw_centred(canvas, "UP/DOWN SELECT   ENTER CONFIRM   ESC RESUME", 320, 294)
 
     def _draw_mood_panel(self, canvas: pygame.Surface) -> None:
         companion = self.party.near

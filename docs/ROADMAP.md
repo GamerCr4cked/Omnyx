@@ -128,14 +128,15 @@ Milestones, in order. Each one ends with something that runs.
 
 **Goal:** it is a platform, not a program.
 
-- [ ] Hub scene with world library tiles
-- [ ] Cover art, title, blurb, progress display
-- [ ] Profile/slot management per world
-- [ ] Save/load with atomic writes and versioning
-- [ ] Autosave on map change
-- [ ] `Esc` menu with journal, party, items, map, options
+- [x] Hub scene with world library tiles
+- [x] Cover art support, title, blurb, map/playtime progress display
+- [x] Three manual slots plus a separate autosave per world
+- [x] Save/load with atomic writes, versioning and v0 → v1 migration
+- [x] Autosave on map changes and Dreamreach mutations; arc-boundary hook
+- [x] `Esc` menu with journal, party, items, map and options pages
+- [x] Persistent player, party, quest, inventory, flag and map-mutation state
 
-**Done when:** launch → pick Exile → play → save → quit → relaunch → continue.
+**Done:** launch → choose world and slot → play → save → return to hub/quit → relaunch → continue. Verified by the automated hub-flow and persistence tests.
 
 ---
 
@@ -306,7 +307,7 @@ M12 Release             [ ]
 |---|---|---|
 | Ending: what is under Hollowbrook? | M9 | before M8 starts |
 | Does the player name Ren, or is he fixed? | M6 | before M6 |
-| Inventory scope — how many item slots? | M5 | before M5 |
+| Inventory scope — how many item slots? | M5 | **Settled:** stack-based item counts keyed by item id; each ItemDef controls stack size, no fixed grid capacity. |
 | Can companions be permanently lost? | M8 | before M8 |
 | Difficulty options? | M7 | before M7 |
 

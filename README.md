@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M4 World SDK complete; M5 Hub and saving is next. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
+**Phase:** M5 Hub + Save complete; M4 World SDK and M5 are ready for merge. M6 Arc 1 is next. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
 
 | | |
 |---|---|
@@ -45,7 +45,10 @@ What works today:
 - SDK dialogue flow supports conditional lines and choices, branching labels, flag updates, and text tokens (presentation UI still pending)
 - SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards; dialogue, quest, banter, item and overlay data are validated through the world SDK
 - Conditional map overlays alter collision, decor and placed objects per save-state snapshot without mutating the cached base map
-- World authoring tools: `python tools/validate.py worlds/_template` and `python tools/new_world.py "My World"`
+- Offline world hub with optional cover thumbnails, title/blurb, progress summaries, three manual slots and a separate autosave
+- Versioned atomic save/load outside the install folder; player resources, party/moods, quests, inventory, flags, visited maps and map mutations persist
+- Esc pause menu with Journal, Party, Items, Map and Options pages; Save + Hub and Save + Quit actions
+- Automated end-to-end hub → new game → save → return → continue coverage\n- World authoring tools: `python tools/validate.py worlds/_template` and `python tools/new_world.py "My World"`
 - The neutral `_template` showcase includes dialogue, choices, portrait metadata, banter, quests, items and conditional overlays
 - Unit tests cover runtime combat and Dreamreach, party/mood behavior, manifest schemas, condition evaluation, dialogue/quest progression, banter selection, map overlays, whole-world validation and world scaffolding
 
@@ -84,6 +87,8 @@ python tools\make_test_world.py
 python main.py
 ```
 
+The app opens the offline world hub. Choose a world with W/S, a manual slot with A/D (slot 4 is the autosave), then press Enter. Press Esc in-game for the pause menu.
+
 Walk out of the cottage and around the village. Arrows or WASD; no mouse. `E` talks to a companion, asks them to join, or asks them to stay; `Q` holds the party in place; `J` strikes with the staff; `K` casts Emberlight. The village has wolves, a wisp, a brambleling and a boss in the north grove.
 
 Run the tests:
@@ -102,7 +107,7 @@ Development flags:
 
 | Flag | Effect |
 |---|---|
-| `--world FOLDER` | play a world other than `worlds/_template` |
+| `--world FOLDER` | launch a world directly instead of opening the hub |\n| `--slot 1-3` | choose a manual save slot for direct launch |
 | `--map MAP` | start on a specific map |
 | `--at X,Y` | start on a specific tile (with `--map`) |
 | `--debug` | start with the F3 overlay visible |
