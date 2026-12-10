@@ -219,23 +219,44 @@ class StoryDirector:
         if self.dialogue is None or self.dialogue.current is None:
             return
         line = self.dialogue.current
-        panel = pygame.Rect(24, 226, 592, 118)
-        pygame.draw.rect(canvas, rgb("night"), panel)
-        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
+        panel = pygame.Rect(20, 220, 600, 126)
+        shade = pygame.Surface(panel.size, pygame.SRCALPHA)
+        shade.fill((7, 14, 23, 238))
+        canvas.blit(shade, panel.topleft)
+        pygame.draw.rect(canvas, rgb("line"), panel, 1, border_radius=9)
+        pygame.draw.line(canvas, rgb("cyan"), (panel.x + 12, panel.y + 1), (panel.x + 104, panel.y + 1), 2)
+
         name = self._speaker_name(line.speaker)
-        self.app.font_big.draw(canvas, name.upper(), 42, 238)
-        body = _wrap(self.app.font, line.text, 548)
-        for index, text in enumerate(body[:3]):
-            self.app.font.draw(canvas, text, 42, 263 + index * 12)
-        if line.choices:
-            start_y = 303 if len(body) <= 2 else 294
-            for index, choice in enumerate(line.choices[:3]):
-                prefix = "> " if index == self.choice_index else "  "
-                font = self.app.font_dim if index != self.choice_index else self.app.font
-                font.draw(canvas, prefix + choice.text, 52, start_y + index * 12)
-            self.app.font_dim.draw(canvas, "UP/DOWN SELECT  ENTER CONFIRM", 390, 331)
+        sheet = self._sheet(line.speaker) if line.speaker not in ("", "narrator") else None
+        if sheet is not None:
+            portrait = pygame.transform.scale(sheet.frame(0, 0), (40, 40))
+            canvas.blit(portrait, (panel.x + 16, panel.y + 35))
         else:
-            self.app.font_dim.draw(canvas, "ENTER  CONTINUE", 493, 329)
+            pygame.draw.circle(canvas, rgb("teal"), (panel.x + 36, panel.y + 56), 19)
+            pygame.draw.circle(canvas, rgb("cyan"), (panel.x + 36, panel.y + 56), 13, 1)
+            pygame.draw.circle(canvas, rgb("gold"), (panel.x + 36, panel.y + 56), 4)
+
+        name_width = max(94, self.app.font_big.measure(name.upper())[0] + 18)
+        name_rect = pygame.Rect(panel.x + 68, panel.y + 12, min(190, name_width), 20)
+        pygame.draw.rect(canvas, rgb("panel_hi"), name_rect, border_radius=5)
+        self.app.font_big.draw(canvas, name.upper(), name_rect.x + 8, name_rect.y + 5)
+
+        body = _wrap(self.app.font, line.text, 500)
+        for index, text in enumerate(body[:3]):
+            self.app.font.draw(canvas, text, panel.x + 68, panel.y + 40 + index * 12)
+        if line.choices:
+            start_y = panel.y + (84 if len(body) <= 2 else 72)
+            for index, choice in enumerate(line.choices[:3]):
+                y = start_y + index * 12
+                if index == self.choice_index:
+                    pygame.draw.rect(canvas, rgb("teal"), (panel.x + 64, y - 2, 514, 12), border_radius=4)
+                    pygame.draw.rect(canvas, rgb("cyan"), (panel.x + 64, y - 1, 2, 9), border_radius=1)
+                prefix = "> " if index == self.choice_index else "  "
+                font = self.app.font if index == self.choice_index else self.app.font_dim
+                font.draw(canvas, prefix + choice.text, panel.x + 73, y)
+            self.app.font_dim.draw(canvas, "UP / DOWN  SELECT     ENTER  CONFIRM", panel.x + 350, panel.y + 112)
+        else:
+            self.app.font_dim.draw(canvas, "ENTER  CONTINUE", panel.x + 474, panel.y + 112)
 
     def _set(self) -> dict[str, Any]:
         stage = self.stage or {}
