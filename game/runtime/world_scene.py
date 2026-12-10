@@ -1095,26 +1095,24 @@ class WorldScene(Scene):
             return
 
         panel = pygame.Surface((MOOD_PANEL_W, MOOD_PANEL_H), pygame.SRCALPHA)
-        panel.fill((11, 10, 16, 178))
-        pygame.draw.rect(panel, rgb("slate"), panel.get_rect(), 1)
-        name = self.app.font_dim.render(companion.definition.name.upper())
-        panel.blit(name, (8, 4))
+        panel.fill((7, 15, 24, 220))
+        pygame.draw.rect(panel, rgb("line"), panel.get_rect(), 1, border_radius=7)
+        pygame.draw.line(panel, rgb("cyan"), (7, 1), (53, 1), 1)
+        panel.blit(self.app.font_dim.render(companion.definition.name.upper()), (8, 4))
 
         y = 17
         for key, label, colour, threshold in MOOD_ROWS:
             panel.blit(self.app.font_dim.render(label), (8, y))
-            bar_x = 58
-            bar_w = MOOD_PANEL_W - bar_x - 22
-            pygame.draw.rect(panel, rgb("ink"), (bar_x, y + 2, bar_w, 6))
+            bar_x, bar_w = 58, MOOD_PANEL_W - 83
+            pygame.draw.rect(panel, rgb("ink"), (bar_x, y + 2, bar_w, 6), border_radius=3)
             value = companion.mood(key)
             if value > 0:
-                fill = max(2, bar_w * value // 10)
-                pygame.draw.rect(panel, rgb(colour), (bar_x, y + 2, fill, 6))
+                fill_w = max(2, (bar_w - 2) * value // 10)
+                pygame.draw.rect(panel, rgb(colour), (bar_x + 1, y + 3, fill_w, 4), border_radius=2)
             if threshold is not None:
                 tick = bar_x + bar_w * threshold // 10
-                pygame.draw.line(panel, rgb("bone"), (tick, y + 1), (tick, y + 8))
-            number = self.app.font_dim.render(str(value))
-            panel.blit(number, (MOOD_PANEL_W - 17, y))
+                pygame.draw.line(panel, rgb("white"), (tick, y + 1), (tick, y + 8))
+            panel.blit(self.app.font_dim.render(str(value)), (MOOD_PANEL_W - 17, y))
             y += 12
 
         canvas.blit(panel, (8, 8))
@@ -1135,11 +1133,12 @@ class WorldScene(Scene):
         definition = self.quest_journal.definitions.get(quest_id, {})
         title = str(definition.get("title", quest_id)).upper()
         text = str(step.get("text", step.get("id", "")))
-        panel = pygame.Surface((300, 34), pygame.SRCALPHA)
-        panel.fill((11, 10, 16, 185))
-        pygame.draw.line(panel, rgb("gold"), (0, 0), (300, 0), 1)
-        self.app.font_dim.draw(panel, title[:40], 7, 4)
-        self.app.font.draw(panel, text[:48], 7, 17)
+        panel = pygame.Surface((310, 38), pygame.SRCALPHA)
+        panel.fill((7, 15, 24, 218))
+        pygame.draw.rect(panel, rgb("line"), panel.get_rect(), 1, border_radius=6)
+        pygame.draw.line(panel, rgb("gold"), (7, 1), (64, 1), 1)
+        self.app.font_dim.draw(panel, title[:42], 8, 5)
+        self.app.font.draw(panel, text[:48], 8, 20)
         canvas.blit(panel, (8, 76))
 
     def _draw_location(self, canvas: pygame.Surface) -> None:
@@ -1174,7 +1173,7 @@ class WorldScene(Scene):
             if self.party_message_timer < 0.5:
                 alpha = int(255 * self.party_message_timer / 0.5)
             pill.set_alpha(alpha)
-            canvas.blit(pill, (320 - pill.get_width() // 2, 317))
+            canvas.blit(pill, (320 - pill.get_width() // 2, 304))
         elif self.player is not None:
             prompt = self.party.interaction_label(self.player)
             if prompt:
