@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M4 World SDK complete; M5 Hub and saving is next. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
+**Phase:** M5 Hub and saving implementation in progress on branch `m5-hub-save`; M4 World SDK is merged. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
 
 | | |
 |---|---|
@@ -84,6 +84,8 @@ python tools\make_test_world.py
 python main.py
 ```
 
+The app opens the offline world hub. Choose a world with W/S, a manual slot with A/D (slot 4 is the autosave), then press Enter. Press Esc in-game for the pause menu.
+
 Walk out of the cottage and around the village. Arrows or WASD; no mouse. `E` talks to a companion, asks them to join, or asks them to stay; `Q` holds the party in place; `J` strikes with the staff; `K` casts Emberlight. The village has wolves, a wisp, a brambleling and a boss in the north grove.
 
 Run the tests:
@@ -102,7 +104,7 @@ Development flags:
 
 | Flag | Effect |
 |---|---|
-| `--world FOLDER` | play a world other than `worlds/_template` |
+| `--world FOLDER` | launch a world directly instead of opening the hub |\n| `--slot 1-3` | choose a manual save slot for direct launch |
 | `--map MAP` | start on a specific map |
 | `--at X,Y` | start on a specific tile (with `--map`) |
 | `--debug` | start with the F3 overlay visible |
