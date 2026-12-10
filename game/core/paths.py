@@ -1,7 +1,8 @@
-"""Where things live on disk.
+"""Where bundled game data and player data live.
 
-One place decides the project root, so a source checkout and a packaged build
-both resolve `worlds/` and `assets/` the same way.
+Source checkouts resolve data relative to the repository. PyInstaller builds
+resolve bundled assets/worlds from the extraction directory (one-file) or
+application directory (one-directory). Player saves remain in APPDATA.
 """
 
 from __future__ import annotations
@@ -11,8 +12,11 @@ from pathlib import Path
 
 
 def project_root() -> Path:
-    if getattr(sys, "frozen", False):  # PyInstaller onedir
-        return Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False):
+        # PyInstaller one-file builds extract --add-data files into _MEIPASS.
+        # One-directory builds can use the executable directory as a fallback.
+        bundle_root = getattr(sys, "_MEIPASS", None)
+        return Path(bundle_root) if bundle_root else Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[2]
 
 
