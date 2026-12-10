@@ -170,7 +170,7 @@ class WorldScene(Scene):
                 if (isinstance(entry, list) and len(entry) == 4
                         and isinstance(entry[0], str) and entry[0] in self.world.map_ids()
                         and all(isinstance(v, int) and not isinstance(v, bool) for v in entry[1:3])
-                        and entry[3] in DIRECTION_ROWS):
+                        and isinstance(entry[3], str) and entry[3] in DIRECTION_ROWS):
                     self.return_stack.append((entry[0], entry[1], entry[2], entry[3]))
 
         self._enter_map(map_id, x, y, facing)
@@ -538,6 +538,7 @@ class WorldScene(Scene):
                 for hook in crossed:
                     self._trigger_tether_hook(hook)
             self.dream_overlay_timer = 3.0
+            self._save_game(autosave=True)
         else:
             self.party_message = "You wake. The room is just as you left it."
             self.party_message_timer = 2.5
@@ -614,8 +615,16 @@ class WorldScene(Scene):
         if isinstance(layers, dict):
             for name in ("ground", "decor", "collision"):
                 values = layers.get(name)
-                if (isinstance(values, list) and len(values) == data.width * data.height
-                        and all(isinstance(v, int) and not isinstance(v, bool) for v in values)):
+                valid_values = (
+                    isinstance(values, list)
+                    and len(values) == data.width * data.height
+                    and all(isinstance(v, int) and not isinstance(v, bool) for v in values)
+                )
+                if valid_values and name == "collision":
+                    valid_values = all(v in (0, 1) for v in values)
+                elif valid_values:
+                    valid_values = all(-1 <= v < len(data.palette) for v in values)
+                if valid_values:
                     data.layers[name] = list(values)
         objects = state.get("objects")
         if isinstance(objects, list):
@@ -634,6 +643,10 @@ class WorldScene(Scene):
                     continue
                 restored.append(MapObject(kind, object_id, x, y, w, h, dict(extra)))
             data.objects = restored
+
+    def save_arc_boundary(self) -> None:
+        """Hook for story progression to force an autosave at an arc boundary."""
+        self._save_game(autosave=True)
 
     def _save_game(self, autosave: bool = False) -> None:
         if not self._ready or self.player is None or self.dream_active:
