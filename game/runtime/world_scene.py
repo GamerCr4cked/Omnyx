@@ -257,7 +257,7 @@ class WorldScene(Scene):
             map_id, tx, ty, facing, companions, "" if companions == 1 else "s",
         )
         if self._ready:
-            self._save_game()
+            self._save_game(autosave=True)
 
     @staticmethod
     def _first_open(game_map: GameMap) -> tuple[int, int]:
@@ -268,7 +268,7 @@ class WorldScene(Scene):
         return 0, 0
 
     def _travel(self) -> None:
-        self._save_game()
+        self._save_game(autosave=True)
         door = self.pending_door
         self.pending_door = None
         if door is None:
@@ -602,6 +602,7 @@ class WorldScene(Scene):
     # -- M5 persistence and pause menu --------------------------------------
     def on_exit(self) -> None:
         self._save_game()
+        self._save_game(autosave=True)
 
     def _restore_map_state(self, data, map_id: str) -> None:
         """Reapply validated mutable map data captured by the save slot."""
@@ -634,7 +635,7 @@ class WorldScene(Scene):
                 restored.append(MapObject(kind, object_id, x, y, w, h, dict(extra)))
             data.objects = restored
 
-    def _save_game(self) -> None:
+    def _save_game(self, autosave: bool = False) -> None:
         if not self._ready or self.player is None or self.dream_active:
             return
         state = dict(self._save_data)
@@ -671,7 +672,8 @@ class WorldScene(Scene):
             "quests": state.get("quests", {}),
         })
         try:
-            self._save_store.save(self.world.manifest.id, self._save_slot, state)
+            target_slot = 0 if autosave else self._save_slot
+            self._save_store.save(self.world.manifest.id, target_slot, state)
             self._save_data = state
         except SaveError as exc:
             log.error("save failed: %s", exc)
