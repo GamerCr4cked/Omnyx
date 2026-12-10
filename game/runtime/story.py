@@ -40,7 +40,7 @@ class StoryDirector:
     __slots__ = (
         "world", "app", "state", "characters", "sheets", "player_sheet",
         "dialogue", "dialogue_id", "choice_index", "stage", "stage_id",
-        "shot_index", "shot_timer", "stage_skip", "last_speaker",
+        "shot_index", "shot_timer", "stage_skip", "last_speaker", "completed_stage",
     )
 
     def __init__(self, world, app, state: dict[str, Any], player_sheet: SpriteSheet):
@@ -59,6 +59,7 @@ class StoryDirector:
         self.shot_timer = 0.0
         self.stage_skip = False
         self.last_speaker = ""
+        self.completed_stage = ""
 
     @property
     def busy(self) -> bool:
@@ -111,20 +112,39 @@ class StoryDirector:
     def finish_stage(self, skipped: bool = False) -> None:
         if self.stage is None:
             return
+        completed_id = self.stage_id
         complete = self.stage.get("on_complete", {})
         if isinstance(complete, dict):
             flags = complete.get("set", {})
             if isinstance(flags, dict):
                 self.state.setdefault("flags", {}).update(flags)
-            for item_id, count in complete.get("items", {}).items() if isinstance(complete.get("items", {}), dict) else ():
-                if isinstance(count, int) and count > 0:
-                    items = self.state.setdefault("items", {})
-                    items[item_id] = max(0, int(items.get(item_id, 0))) + count
+            items_to_add = complete.get("items", {})
+            if isinstance(items_to_add, dict):
+                for item_id, count in items_to_add.items():
+                    if isinstance(count, int) and not isinstance(count, bool) and count > 0:
+                        items = self.state.setdefault("items", {})
+                        current = items.get(item_id, 0)
+                        items[item_id] = max(0, current if isinstance(current, int) else 0) + count
+            party_join = complete.get("party_join", [])
+            if isinstance(party_join, list):
+                party = self.state.setdefault("party", {})
+                if not isinstance(party, dict):
+                    party = {}
+                    self.state["party"] = party
+                joined = party.setdefault("joined", [])
+                if isinstance(joined, list):
+                    party["joined"] = sorted(set(joined) | {item for item in party_join if isinstance(item, str)})
         self.state.setdefault("flags", {})[f"stage_{self.stage_id}_seen"] = True
         if skipped:
             self.state.setdefault("flags", {})[f"stage_{self.stage_id}_skipped"] = True
         self.stage = None
         self.stage_id = ""
+        self.completed_stage = completed_id
+
+    def take_completed_stage(self) -> str:
+        completed = self.completed_stage
+        self.completed_stage = ""
+        return completed
 
     def update(self, dt: float, keys) -> None:
         if self.stage is not None:
