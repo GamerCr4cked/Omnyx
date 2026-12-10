@@ -65,6 +65,11 @@ class ExileArcOneTests(unittest.TestCase):
             scene.story.finish_stage()
             scene.story.update(0.7, app.input)
             scene._sync_story_party()
+            for key in ("examined_notes", "examined_workbench", "examined_window"):
+                scene.set_flag(key, True)
+            scene.set_flag("house_clues_complete", True)
+            scene._sync_story_party()
+            self.assertEqual(scene.quest_journal.current_step("arc1_main")["id"], "solve_dream_door")
             scene._sleep()
             self.assertEqual(scene.map_id, "ren_house_dream")
             self.assertTrue(scene.dream_active)
@@ -73,6 +78,9 @@ class ExileArcOneTests(unittest.TestCase):
             scene.apply_dream_actions()
             self.assertEqual(scene.map_id, "ren_house")
             self.assertFalse(scene.game_map.blocked(14, 6))
+            self.assertTrue(scene.get_flag("dream_action_completed"))
+            scene._sync_story_party()
+            self.assertEqual(scene.quest_journal.current_step("arc1_main")["id"], "face_accusation")
 
     def test_wolf_victory_grants_emberlight_and_opens_road_bramble(self):
         with tempfile.TemporaryDirectory() as folder:
