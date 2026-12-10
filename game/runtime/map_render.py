@@ -75,6 +75,9 @@ class MapRenderer:
             elif obj.type == "campfire":
                 pygame.draw.ellipse(self.surface, (71, 44, 29), (cx - 12, cy + 5, 24, 6))
                 pygame.draw.polygon(self.surface, (218, 107, 48), [(cx, cy - 11), (cx - 7, cy + 6), (cx + 6, cy + 6)])
+            elif obj.type == "dream_anchor":
+                pygame.draw.circle(self.surface, (76, 201, 211), (cx, cy), 10, 2)
+                pygame.draw.circle(self.surface, (178, 246, 245), (cx, cy), 3)
             elif obj.type == "bed":
                 pygame.draw.rect(self.surface, (129, 91, 78), (cx - 12, cy - 7, 24, 14))
                 pygame.draw.rect(self.surface, (215, 202, 177), (cx - 10, cy - 6, 8, 6))
