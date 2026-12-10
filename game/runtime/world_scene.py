@@ -18,6 +18,7 @@ from ..sdk.schema import MapObject
 from ..sdk.spells import load_spells
 from .save import SaveError, SaveStore
 from ..sdk.quests import QuestJournal
+from .story import StoryDirector
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .combat.combat import Combat
@@ -55,7 +56,7 @@ class WorldScene(Scene):
         "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
         "_save_store", "_save_slot", "_save_data", "_visited_maps", "_playtime",
         "_ready", "_paused", "_pause_index", "_pause_page",
-        "quest_journal", "item_defs",
+        "quest_journal", "item_defs", "story",
     )
 
     def __init__(
@@ -132,6 +133,7 @@ class WorldScene(Scene):
                 progress["choices"] = []
         self.quest_journal = QuestJournal(world.load_quests(), self._save_data)
         self.item_defs = world.load_items()
+        self.story = StoryDirector(world, app, self._save_data, self.sheet)
         visited = self._save_data.get("visited_maps", [])
         self._visited_maps = {item for item in visited if isinstance(item, str)} if isinstance(visited, list) else set()
         playtime = self._save_data.get("playtime", 0.0)
@@ -214,6 +216,9 @@ class WorldScene(Scene):
                 elif key == "dream": self.player.dream.current = value
                 else: self.player.tether.current = value
         self._ready = True
+        if self.world.manifest.entry_story and not self.get_flag("intro_seen", False):
+            opening = self.world.manifest.raw.get("entry_stage", "opening_dream")
+            self.story.start_stage(str(opening))
         self._save_game()
 
     def _map_spawn(self, map_id: str) -> tuple[int, int]:
@@ -345,6 +350,11 @@ class WorldScene(Scene):
     def update(self, dt: float) -> None:
         if self.player is None or self.game_map is None:
             return
+        if self.story.busy:
+            self.story.update(dt, self.app.input)
+            self._sync_story_party()
+            self._save_game(autosave=True)
+            return
         if self._paused:
             self._update_pause()
             return
@@ -387,12 +397,14 @@ class WorldScene(Scene):
                         self.apply_dream_actions()
                 else:
                     self._try_sleep()
-                    if not self.dream_active:
-                        result = self.party.interact(self.player)
-                        if result is not None:
-                            _companion, _action, message = result
-                            self.party_message = message
-                            self.party_message_timer = 2.2
+                    if not self.dream_active and not self.story.busy:
+                        handled = self._try_world_interaction()
+                        if not handled:
+                            result = self.party.interact(self.player)
+                            if result is not None:
+                                _companion, _action, message = result
+                                self.party_message = message
+                                self.party_message_timer = 2.2
             if self.app.input.hit(pygame.K_q):
                 held = self.party.toggle_hold()
                 self.party_message = "Party holds." if held else "Party follows."
@@ -428,10 +440,84 @@ class WorldScene(Scene):
             self.fade.begin()
 
         if not frozen and self.player.consume_arrival():
+            self._check_story_triggers(self.player.tx, self.player.ty)
             door = self.game_map.door_at(self.player.tx, self.player.ty)
             if door is not None:
                 self.pending_door = door
                 self.fade.begin()
+
+    # -- M6 story interaction -------------------------------------------------
+    def _front_object(self, kinds: set[str] | None = None):
+        if self.player is None or self.game_map is None:
+            return None
+        dx, dy = DIRECTIONS[self.player.facing]
+        tx, ty = self.player.tx + dx, self.player.ty + dy
+        obj = self.game_map.object_at(tx, ty)
+        if obj is None:
+            obj = self.game_map.object_at(self.player.tx, self.player.ty)
+        if obj is not None and (kinds is None or obj.type in kinds):
+            return obj
+        return None
+
+    def _try_world_interaction(self) -> bool:
+        obj = self._front_object({"npc", "sign", "item"})
+        if obj is None:
+            return False
+        if obj.type == "npc":
+            dialogue_id = str(obj.get("dialogue", ""))
+            if dialogue_id:
+                self.story.start_dialogue(dialogue_id)
+                return self.story.busy
+            return False
+        if obj.type == "sign":
+            self.party_message = str(obj.get("text", "Nothing is written here."))
+            self.party_message_timer = 3.0
+            return True
+        if obj.type == "item":
+            item_id = str(obj.get("item", ""))
+            amount = obj.get("amount", 1)
+            if self.give_item(item_id, amount):
+                self.game_map.data.objects.remove(obj)
+                self.party_message = f"Found {self.item_defs[item_id].name}."
+                self.party_message_timer = 2.5
+                self._save_game(autosave=True)
+            else:
+                self.party_message = "You cannot take that."
+                self.party_message_timer = 2.0
+            return True
+        return False
+
+    def _check_story_triggers(self, tx: int, ty: int) -> None:
+        if self.game_map is None:
+            return
+        for obj in self.game_map.data.objects_of("trigger"):
+            if not (obj.x <= tx < obj.x + obj.w and obj.y <= ty < obj.y + obj.h):
+                continue
+            flag = str(obj.get("once_flag", f"trigger_{obj.id}"))
+            if self.get_flag(flag, False):
+                continue
+            self.set_flag(flag, True)
+            changes = obj.get("set", {})
+            if isinstance(changes, dict):
+                self.quest_journal.state["flags"].update(changes)
+            quest_id = obj.get("start_quest", "")
+            if isinstance(quest_id, str) and quest_id:
+                self.start_quest(quest_id)
+            stage_id = str(obj.get("stage", ""))
+            dialogue_id = str(obj.get("on_enter", obj.get("dialogue", "")))
+            if stage_id:
+                self.story.start_stage(stage_id)
+            elif dialogue_id:
+                self.story.start_dialogue(dialogue_id)
+            self._save_game(autosave=True)
+            break
+
+    def _sync_story_party(self) -> None:
+        joined = self._save_data.get("party", {}).get("joined", [])
+        if isinstance(joined, list):
+            self.party.joined.update(
+                item for item in joined if isinstance(item, str) and item in self.party.characters
+            )
 
     def _try_sleep(self) -> None:
         """Try to sleep at a bed or campfire."""
@@ -618,6 +704,10 @@ class WorldScene(Scene):
         self._draw_location(canvas)
         self._draw_mood_panel(canvas)
         self.combat.draw_hud(canvas, self.app.font_dim)
+        if self.story.in_stage:
+            self.story.draw_stage(canvas)
+        elif self.story.dialogue is not None:
+            self.story.draw_dialogue(canvas)
         self.fade.draw(canvas)
         if self._paused:
             self._draw_pause(canvas)
