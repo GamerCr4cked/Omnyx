@@ -16,7 +16,7 @@ class HubScene(Scene):
 
     __slots__ = (
         "saves", "worlds", "selected", "slot", "message", "message_timer",
-        "covers", "mouse", "play_rect", "card_rects", "slot_rects",
+        "covers", "slot_summaries", "mouse", "play_rect", "card_rects", "slot_rects",
     )
 
     def __init__(self, app, saves: SaveStore | None = None) -> None:
@@ -28,6 +28,7 @@ class HubScene(Scene):
         self.message = ""
         self.message_timer = 0.0
         self.covers: dict[str, pygame.Surface] = {}
+        self.slot_summaries: dict[str, list[dict | None]] = {}
         self.mouse = (-1, -1)
         self.play_rect = pygame.Rect(500, 218, 112, 30)
         self.card_rects = [pygame.Rect(146, 108 + i * 52, 198, 44) for i in range(3)]
@@ -36,6 +37,7 @@ class HubScene(Scene):
     def on_enter(self) -> None:
         self.worlds = []
         self.covers = {}
+        self.slot_summaries = {}
         if WORLDS_DIR.is_dir():
             for folder in sorted(p for p in WORLDS_DIR.iterdir() if p.is_dir() and not p.name.startswith("_")):
                 try:
@@ -44,6 +46,9 @@ class HubScene(Scene):
                     continue
         self.selected = min(self.selected, max(0, len(self.worlds) - 1))
         for world in self.worlds:
+            self.slot_summaries[world.manifest.id] = [
+                self._slot_summary(world.manifest.id, slot) for slot in range(1, 5)
+            ]
             if not world.manifest.cover:
                 continue
             try:
@@ -182,11 +187,11 @@ class HubScene(Scene):
                 self.app.font_dim.draw(canvas, f"V{world.manifest.version}"[:16], 478, 149)
                 self.app.font_dim.draw(canvas, f"BY {world.manifest.author or 'UNKNOWN'}"[:22], 478, 166)
                 self.app.font_dim.draw(canvas, world.manifest.runtime.upper()[:22], 478, 183)
+                blurb = world.manifest.blurb or "Ready to launch in Omnyx."
+                self.app.font_dim.draw(canvas, blurb[:23], 476, 202)
                 self._panel(canvas, self.play_rect, "sea" if self.play_rect.collidepoint(self.mouse) else "slate",
                             "ice", 2)
                 self.app.font.draw_centred(canvas, "PLAY  >", self.play_rect.centerx, self.play_rect.y + 11)
-                blurb = world.manifest.blurb or "Ready to launch in Omnyx."
-                self.app.font_dim.draw(canvas, blurb[:40], 372, 224)
 
             self.app.font_big.draw(canvas, "SAVE DATA", 146, 266)
             for index, rect in enumerate(self.slot_rects):
@@ -196,7 +201,7 @@ class HubScene(Scene):
                             "ice" if active else "stone", 2 if active else 1)
                 label = "AUTOSAVE" if slot == 4 else f"SLOT {slot}"
                 self.app.font.draw(canvas, label, rect.x + 8, rect.y + 7)
-                info = self._slot_summary(self.current.manifest.id, slot)
+                info = self.slot_summaries.get(self.current.manifest.id, [None] * 4)[index]
                 if info is None:
                     self.app.font_dim.draw(canvas, "EMPTY", rect.x + 8, rect.y + 27)
                 elif info.get("corrupt"):
