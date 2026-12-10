@@ -805,6 +805,8 @@ class WorldScene(Scene):
             self.story.draw_stage(canvas)
         elif self.story.dialogue is not None:
             self.story.draw_dialogue(canvas)
+        else:
+            self.story.draw_transition(canvas)
         self.fade.draw(canvas)
         if self._paused:
             self._draw_pause(canvas)
