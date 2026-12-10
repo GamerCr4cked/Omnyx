@@ -59,7 +59,8 @@ class ExileArcOneTests(unittest.TestCase):
 
     def test_dream_anchor_opens_the_real_house_door(self):
         with tempfile.TemporaryDirectory() as folder:
-            scene = WorldScene(FakeApp(), self.world, save_store=SaveStore(Path(folder)))
+            app = FakeApp()
+            scene = WorldScene(app, self.world, save_store=SaveStore(Path(folder)))
             scene.on_enter()
             scene.story.finish_stage()
             scene.story.update(0.7, app.input)
