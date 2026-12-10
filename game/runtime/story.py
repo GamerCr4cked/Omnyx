@@ -221,7 +221,7 @@ class StoryDirector:
         line = self.dialogue.current
         panel = pygame.Rect(20, 220, 600, 126)
         shade = pygame.Surface(panel.size, pygame.SRCALPHA)
-        shade.fill((7, 14, 23, 238))
+        pygame.draw.rect(shade, (7, 14, 23, 238), shade.get_rect(), border_radius=9)
         canvas.blit(shade, panel.topleft)
         pygame.draw.rect(canvas, rgb("line"), panel, 1, border_radius=9)
         pygame.draw.line(canvas, rgb("cyan"), (panel.x + 12, panel.y + 1), (panel.x + 104, panel.y + 1), 2)
@@ -364,13 +364,17 @@ class StoryDirector:
         self.app.font_dim.draw(canvas, title, 18, 14)
         line = shot
         speaker = self._speaker_name(str(line.get("speaker", "narrator")))
-        panel = pygame.Rect(24, 270, 592, 76)
-        pygame.draw.rect(canvas, rgb("night"), panel)
-        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
-        self.app.font_big.draw(canvas, speaker.upper(), 42, 279)
+        panel = pygame.Rect(20, 266, 600, 80)
+        panel_surface = pygame.Surface(panel.size, pygame.SRCALPHA)
+        pygame.draw.rect(panel_surface, (7, 14, 23, 238), panel_surface.get_rect(), border_radius=9)
+        canvas.blit(panel_surface, panel.topleft)
+        pygame.draw.rect(canvas, rgb("line"), panel, 1, border_radius=9)
+        pygame.draw.line(canvas, rgb("cyan"), (panel.x + 12, panel.y + 1), (panel.x + 104, panel.y + 1), 2)
+        pygame.draw.rect(canvas, rgb("panel_hi"), (panel.x + 14, panel.y + 10, 180, 19), border_radius=5)
+        self.app.font_big.draw(canvas, speaker.upper(), panel.x + 23, panel.y + 15)
         for index, text in enumerate(_wrap(self.app.font, str(line.get("text", "")), 548)[:2]):
-            self.app.font.draw(canvas, text, 42, 301 + index * 12)
-        self.app.font_dim.draw(canvas, "ESC SKIP  |  ENTER CONTINUE", 410, 331)
+            self.app.font.draw(canvas, text, panel.x + 18, panel.y + 37 + index * 12)
+        self.app.font_dim.draw(canvas, "ESC SKIP  /  ENTER CONTINUE", panel.x + 410, panel.y + 63)
         if self.stage_transition in {"in", "out"}:
             progress = min(1.0, self.stage_transition_timer / 0.7)
             alpha = int(255 * (1.0 - progress if self.stage_transition == "in" else progress))
