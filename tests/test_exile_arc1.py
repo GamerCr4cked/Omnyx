@@ -145,6 +145,15 @@ class ExileArcOneTests(unittest.TestCase):
 
     def test_stage_renderer_keeps_last_shot_visible_during_fade_out(self):
         app = FakeApp()
+
+        class DrawFont:
+            def draw(self, canvas, text, x, y):
+                return None
+
+            def measure(self, text):
+                return (len(text) * 7, 12)
+
+        app.font = app.font_big = app.font_dim = DrawFont()
         director = StoryDirector(
             self.world, app,
             {"flags": {}, "items": {}, "moods": {}, "quests": {}},
