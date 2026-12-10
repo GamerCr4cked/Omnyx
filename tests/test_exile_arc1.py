@@ -50,7 +50,8 @@ class ExileArcOneTests(unittest.TestCase):
                 app.input.hit_keys = {pygame.K_RETURN}
                 scene.story.update(1 / 60, app.input)
                 app.input.hit_keys.clear()
-            scene.story.update(0.7, app.input)  # Stage camera returns to the grid.
+            scene.story.update(0.7, app.input)  # Fade out of Stage mode.
+            scene.story.update(0.7, app.input)  # Reveal the grid again.
             self.assertFalse(scene.story.busy)
             scene._sync_story_party()
             self.assertTrue(scene.get_flag("intro_seen"))
@@ -61,6 +62,7 @@ class ExileArcOneTests(unittest.TestCase):
             scene = WorldScene(FakeApp(), self.world, save_store=SaveStore(Path(folder)))
             scene.on_enter()
             scene.story.finish_stage()
+            scene.story.update(0.7, app.input)
             scene._sync_story_party()
             scene._sleep()
             self.assertEqual(scene.map_id, "ren_house_dream")
@@ -77,6 +79,7 @@ class ExileArcOneTests(unittest.TestCase):
             scene = WorldScene(app, self.world, save_store=SaveStore(Path(folder)))
             scene.on_enter()
             scene.story.finish_stage()
+            scene.story.update(0.7, app.input)
             scene._enter_map("road", 4, 10, "right")
             self.assertTrue(scene.combat.enemies)
             scene.combat.enemies.clear()
