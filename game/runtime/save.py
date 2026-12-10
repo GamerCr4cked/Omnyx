@@ -42,9 +42,10 @@ class SaveStore:
 
     def path_for(self, world_id: str, slot: int) -> Path:
         world_id = self._safe_id(world_id)
-        if not isinstance(slot, int) or isinstance(slot, bool) or not 1 <= slot <= SLOT_COUNT:
-            raise SaveError(f"slot must be between 1 and {SLOT_COUNT}")
-        return self.root / world_id / f"slot_{slot}.json"
+        if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= SLOT_COUNT:
+            raise SaveError(f"slot must be 0 (autosave) or between 1 and {SLOT_COUNT}")
+        filename = "autosave.json" if slot == 0 else f"slot_{slot}.json"
+        return self.root / world_id / filename
 
     def list_slots(self, world_id: str) -> list[dict[str, Any] | None]:
         result: list[dict[str, Any] | None] = []
