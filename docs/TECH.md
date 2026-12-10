@@ -224,16 +224,13 @@ If a target is missed, the first lever is always fewer per-frame allocations —
 
 **Development:** run from source.
 
-**Release:** PyInstaller with a spec file, `--onedir` by default.
+**Continuous Windows test release:** GitHub Actions runs the test suite on every push to `main`, then builds a standalone PyInstaller one-file executable for convenient testing. The executable includes `worlds/` and `assets/`; PyInstaller's `_MEIPASS` directory is used to resolve those bundled resources. Player saves remain in `%APPDATA%/Omnyx` and are not stored beside the executable.
 
-Why `--onedir` and not `--onefile`:
-- onefile unpacks to a temp directory on every launch — several seconds of delay
-- onefile trips Windows antivirus heuristics far more often
-- onedir can be zipped into a portable folder, which is what players actually want
+The workflow increments the patch component of `VERSION` for each successful main build and publishes the versioned executable to the rolling `continuous` pre-release. Pull requests run tests but do not publish releases. The release keeps older versioned executables so a previous build can still be downloaded.
 
-Ship as `Omnyx/` with `Omnyx.exe` inside, plus a `.zip`. An optional onefile build exists for people who insist on a single file.
+A one-file build starts more slowly because it extracts its bundled resources to a temporary directory. This is accepted for the first downloadable test build; a portable onedir ZIP can be added later if startup time or antivirus false positives become a problem.
 
-**Bundle:** `worlds/`, `assets/`, and the runtime all go into the dist folder. Adding a world post-release is a folder drop, no rebuild.
+**Bundle:** `worlds/`, `assets/`, and the runtime are embedded in the one-file executable. Player save data stays outside the installation so updates do not overwrite progress.
 
 **Offline by default.** The game makes no network calls. There is no updater, no telemetry, and no remote library in v0.1. This is a deliberate constraint, not a temporary omission: Exile is finished before any of that is considered.
 
