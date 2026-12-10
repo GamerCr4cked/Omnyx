@@ -45,10 +45,12 @@ class ExileArcOneTests(unittest.TestCase):
             scene = WorldScene(app, self.world, save_store=SaveStore(Path(folder)))
             scene.on_enter()
             self.assertEqual(scene.story.stage_id, "opening_dream")
-            for _ in range(5):
+            scene.story.update(0.7, app.input)  # Stage camera settles in.
+            for _ in range(4):
                 app.input.hit_keys = {pygame.K_RETURN}
                 scene.story.update(1 / 60, app.input)
                 app.input.hit_keys.clear()
+            scene.story.update(0.7, app.input)  # Stage camera returns to the grid.
             self.assertFalse(scene.story.busy)
             scene._sync_story_party()
             self.assertTrue(scene.get_flag("intro_seen"))
