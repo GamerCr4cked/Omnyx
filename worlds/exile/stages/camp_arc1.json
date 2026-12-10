@@ -1,0 +1,58 @@
+{
+  "id": "camp_arc1",
+  "title": "First Night",
+  "mode": "stage",
+  "set": "camp_night",
+  "cast": {
+    "fen": "front",
+    "mira": "mid",
+    "ysolde": "mid",
+    "bram": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "drift",
+      "text": "The fire catches. Nobody says Hollowbrook's name for a while."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "push_in",
+      "text": "You do not have to explain the dream tonight. Just stay here with us."
+    },
+    {
+      "speaker": "fen",
+      "focus": "fen",
+      "camera": "hold",
+      "text": "I will take first watch. I am not leaving the fire."
+    },
+    {
+      "speaker": "ysolde",
+      "focus": "ysolde",
+      "camera": "pan_left",
+      "text": "There is a spell in your hands now, Ren. Emberlight. It may open what the road has overgrown."
+    },
+    {
+      "speaker": "bram",
+      "focus": "bram",
+      "camera": "pull_out",
+      "text": "Sleep in turns. Tomorrow we find out what the road wants."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "For tonight, the party is warm. The world beyond the fire is not."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "camp_scene_seen": true,
+      "arc1_complete": true,
+      "arc": 1,
+      "camp_rest_unlocked": true
+    }
+  }
+}
