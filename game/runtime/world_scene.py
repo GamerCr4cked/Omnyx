@@ -438,7 +438,9 @@ class WorldScene(Scene):
                 and not self.get_flag("wolf_fight_complete", False)
                 and not self.combat.enemies):
             self.set_flag("wolf_fight_complete", True)
-            self.story.start_stage("camp_arrival")
+            self.set_flag("emberlight_granted", True)
+            self.party_message = "The path is blocked by bramble. Emberlight may open it."
+            self.party_message_timer = 4.0
         self._sync_story_party()
         self.camera.follow(self.player.centre_x, self.player.centre_y, dt)
 
@@ -473,12 +475,21 @@ class WorldScene(Scene):
         if obj is None:
             return False
         if obj.type == "npc":
+            quest_id = str(obj.get("quest", ""))
+            if quest_id and self.start_quest(quest_id):
+                self.party_message = f"Quest started: {quest_id.replace('_', ' ').title()}."
+                self.party_message_timer = 3.0
             dialogue_id = str(obj.get("dialogue", ""))
             if dialogue_id:
                 self.story.start_dialogue(dialogue_id)
                 return self.story.busy
             return False
         if obj.type == "sign":
+            quest_id = str(obj.get("quest", ""))
+            if quest_id and self.start_quest(quest_id):
+                self.party_message = f"Quest started: {quest_id.replace('_', ' ').title()}."
+                self.party_message_timer = 3.0
+                return True
             self.party_message = str(obj.get("text", "Nothing is written here."))
             self.party_message_timer = 3.0
             return True
@@ -592,6 +603,8 @@ class WorldScene(Scene):
         if self.player is None:
             return
         self.player.sleep()
+        if self.map_id == "camp":
+            self.player.rest()
         dream_map_id = f"{self.map_id}_dream"
         if dream_map_id not in self.world.map_ids():
             self.party_message = "You rest. Dream refilled."
