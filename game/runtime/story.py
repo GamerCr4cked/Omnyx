@@ -1,0 +1,268 @@
+"""Data-driven dialogue and Stage-mode presentation for world stories.
+
+The story director owns presentation only. Branching and flag changes remain in
+DialogueSession, while stage sets and shots are ordinary world-package JSON.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pygame
+
+from ..core.assets import SpriteSheet
+from ..core.palette import rgb
+from ..sdk.dialogue import DialogueSession
+from ..sdk.schema import WorldError
+from .grid import TILE
+
+
+def _wrap(font, text: str, max_width: int) -> list[str]:
+    words = str(text).split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = word if not current else current + " " + word
+        if current and font.measure(candidate)[0] > max_width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
+class StoryDirector:
+    """Small portrait dialogue box and skippable, keyboard-only Stage renderer."""
+
+    __slots__ = (
+        "world", "app", "state", "characters", "sheets", "player_sheet",
+        "dialogue", "dialogue_id", "choice_index", "stage", "stage_id",
+        "shot_index", "shot_timer", "stage_skip", "last_speaker",
+    )
+
+    def __init__(self, world, app, state: dict[str, Any], player_sheet: SpriteSheet):
+        self.world = world
+        self.app = app
+        self.state = state
+        self.characters = world.load_characters()
+        self.sheets: dict[str, SpriteSheet] = {}
+        self.player_sheet = player_sheet
+        self.dialogue: DialogueSession | None = None
+        self.dialogue_id = ""
+        self.choice_index = 0
+        self.stage: dict[str, Any] | None = None
+        self.stage_id = ""
+        self.shot_index = 0
+        self.shot_timer = 0.0
+        self.stage_skip = False
+        self.last_speaker = ""
+
+    @property
+    def busy(self) -> bool:
+        return self.dialogue is not None or self.stage is not None
+
+    @property
+    def in_stage(self) -> bool:
+        return self.stage is not None
+
+    def start_dialogue(self, dialogue_id: str) -> bool:
+        try:
+            data = self.world.load_dialogue(dialogue_id)
+            names = tuple(
+                self.characters[key].name
+                for key in sorted(self.characters)
+                if key in self.state.get("party", {}).get("joined", [])
+            )
+            self.dialogue = DialogueSession(
+                data, self.state, player_name="Ren", party_names=names
+            )
+        except (WorldError, ValueError, TypeError) as exc:
+            self.app.scene.party_message = f"Dialogue unavailable: {exc}"
+            return False
+        self.dialogue_id = dialogue_id
+        self.choice_index = 0
+        return self.dialogue.current is not None
+
+    def start_stage(self, stage_id: str) -> bool:
+        if not stage_id or not stage_id.replace("_", "").isalnum():
+            return False
+        path = self.world.path / "stages" / f"{stage_id}.json"
+        if not path.is_file():
+            return False
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return False
+        if not isinstance(raw, dict) or raw.get("id") != stage_id:
+            return False
+        shots = raw.get("shots")
+        if not isinstance(shots, list) or not shots:
+            return False
+        self.stage = raw
+        self.stage_id = stage_id
+        self.shot_index = 0
+        self.shot_timer = 0.0
+        self.stage_skip = False
+        return True
+
+    def finish_stage(self, skipped: bool = False) -> None:
+        if self.stage is None:
+            return
+        complete = self.stage.get("on_complete", {})
+        if isinstance(complete, dict):
+            flags = complete.get("set", {})
+            if isinstance(flags, dict):
+                self.state.setdefault("flags", {}).update(flags)
+            for item_id, count in complete.get("items", {}).items() if isinstance(complete.get("items", {}), dict) else ():
+                if isinstance(count, int) and count > 0:
+                    items = self.state.setdefault("items", {})
+                    items[item_id] = max(0, int(items.get(item_id, 0))) + count
+        self.state.setdefault("flags", {})[f"stage_{self.stage_id}_seen"] = True
+        if skipped:
+            self.state.setdefault("flags", {})[f"stage_{self.stage_id}_skipped"] = True
+        self.stage = None
+        self.stage_id = ""
+
+    def update(self, dt: float, keys) -> None:
+        if self.stage is not None:
+            self.shot_timer += dt
+            if keys.hit(pygame.K_ESCAPE):
+                self.finish_stage(skipped=True)
+                return
+            if keys.hit(pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+                shots = self.stage["shots"]
+                self.shot_index += 1
+                self.shot_timer = 0.0
+                if self.shot_index >= len(shots):
+                    self.finish_stage()
+            return
+
+        if self.dialogue is None:
+            return
+        line = self.dialogue.current
+        if line is None:
+            self.dialogue = None
+            return
+        if line.choices:
+            if keys.hit(pygame.K_UP, pygame.K_w):
+                self.choice_index = (self.choice_index - 1) % len(line.choices)
+            if keys.hit(pygame.K_DOWN, pygame.K_s):
+                self.choice_index = (self.choice_index + 1) % len(line.choices)
+            if keys.hit(pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+                self.dialogue.advance(self.choice_index)
+                self.choice_index = 0
+        elif keys.hit(pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+            self.dialogue.advance()
+        if self.dialogue is not None and self.dialogue.finished:
+            self.dialogue = None
+
+    def _speaker_name(self, speaker: str) -> str:
+        if speaker in ("", "narrator"):
+            return " "
+        if speaker == "ren":
+            return "Ren"
+        definition = self.characters.get(speaker)
+        return definition.name if definition else speaker.replace("_", " ").title()
+
+    def draw_dialogue(self, canvas: pygame.Surface) -> None:
+        if self.dialogue is None or self.dialogue.current is None:
+            return
+        line = self.dialogue.current
+        panel = pygame.Rect(24, 226, 592, 118)
+        pygame.draw.rect(canvas, rgb("night"), panel)
+        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
+        name = self._speaker_name(line.speaker)
+        self.app.font_big.draw(canvas, name.upper(), 42, 238)
+        body = _wrap(self.app.font, line.text, 548)
+        for index, text in enumerate(body[:3]):
+            self.app.font.draw(canvas, text, 42, 263 + index * 12)
+        if line.choices:
+            start_y = 303 if len(body) <= 2 else 294
+            for index, choice in enumerate(line.choices[:3]):
+                prefix = "> " if index == self.choice_index else "  "
+                font = self.app.font_dim if index != self.choice_index else self.app.font
+                font.draw(canvas, prefix + choice.text, 52, start_y + index * 12)
+            self.app.font_dim.draw(canvas, "UP/DOWN SELECT  ENTER CONFIRM", 390, 331)
+        else:
+            self.app.font_dim.draw(canvas, "ENTER  CONTINUE", 493, 329)
+
+    def _set(self) -> dict[str, Any]:
+        stage = self.stage or {}
+        set_id = stage.get("set", "")
+        path = self.world.path / "stages" / f"{set_id}.json"
+        if not path.is_file():
+            return {}
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            return raw if isinstance(raw, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def _sheet(self, character_id: str) -> SpriteSheet | None:
+        if character_id == "ren":
+            return self.player_sheet
+        if character_id not in self.characters:
+            return None
+        if character_id not in self.sheets:
+            definition = self.characters[character_id]
+            try:
+                self.sheets[character_id] = SpriteSheet(
+                    self.world.resolve_asset(definition.sprite), TILE, TILE
+                )
+            except (OSError, ValueError):
+                return None
+        return self.sheets[character_id]
+
+    def draw_stage(self, canvas: pygame.Surface) -> None:
+        if self.stage is None:
+            return
+        set_data = self._set()
+        sky = set_data.get("sky", [18, 23, 39])
+        far = set_data.get("far", [31, 42, 58])
+        ground = set_data.get("ground", [17, 20, 28])
+        canvas.fill(tuple(sky) if isinstance(sky, list) and len(sky) == 3 else (18, 23, 39))
+        pygame.draw.polygon(canvas, tuple(far) if isinstance(far, list) and len(far) == 3 else (31, 42, 58),
+                            [(0, 218), (90, 145), (190, 210), (330, 132), (470, 205), (560, 155), (640, 215), (640, 360), (0, 360)])
+        pygame.draw.rect(canvas, tuple(ground) if isinstance(ground, list) and len(ground) == 3 else (17, 20, 28), (0, 250, 640, 110))
+        cast = self.stage.get("cast", {})
+        slots = {"back": (105, 204, 1), "mid": (235, 218, 2), "front": (365, 230, 3)}
+        if isinstance(cast, dict):
+            for character_id, depth in cast.items():
+                if character_id == "ren":
+                    continue
+                x, y, scale = slots.get(depth, slots["mid"])
+                sheet = self._sheet(character_id)
+                if sheet is not None:
+                    canvas.blit(sheet.frame(0, 0), (x, y))
+                else:
+                    pygame.draw.rect(canvas, (8, 10, 17), (x, y, 28, 42))
+        shot = self.stage["shots"][self.shot_index]
+        focus = shot.get("focus", "")
+        if focus == "ren":
+            focus_x = 505
+            pygame.draw.rect(canvas, (70, 61, 54), (focus_x, 210, 34, 52))
+        elif focus in cast and isinstance(cast, dict):
+            focus_x = slots.get(cast[focus], slots["mid"])[0]
+        else:
+            focus_x = 320
+        halo = pygame.Surface((160, 180), pygame.SRCALPHA)
+        pygame.draw.ellipse(halo, (235, 151, 75, 24), (0, 0, 160, 180))
+        canvas.blit(halo, (focus_x - 65, 130))
+        fire_x = int(set_data.get("fire_x", 320))
+        pygame.draw.ellipse(canvas, (71, 44, 29), (fire_x - 32, 285, 64, 12))
+        pygame.draw.polygon(canvas, (218, 107, 48), [(fire_x, 248), (fire_x - 10, 281), (fire_x + 8, 281)])
+        pygame.draw.polygon(canvas, (255, 196, 106), [(fire_x, 259), (fire_x - 4, 280), (fire_x + 4, 280)])
+        title = str(self.stage.get("title", self.stage_id)).upper()
+        self.app.font_dim.draw(canvas, title, 18, 14)
+        line = shot
+        speaker = self._speaker_name(str(line.get("speaker", "narrator")))
+        panel = pygame.Rect(24, 270, 592, 76)
+        pygame.draw.rect(canvas, rgb("night"), panel)
+        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
+        self.app.font_big.draw(canvas, speaker.upper(), 42, 279)
+        for index, text in enumerate(_wrap(self.app.font, str(line.get("text", "")), 548)[:2]):
+            self.app.font.draw(canvas, text, 42, 301 + index * 12)
+        self.app.font_dim.draw(canvas, "ESC SKIP  |  ENTER CONTINUE", 410, 331)
