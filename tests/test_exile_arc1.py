@@ -120,6 +120,29 @@ class ExileArcOneTests(unittest.TestCase):
             self.assertEqual(scene.quest_journal.status("side_well_witch"), "done")
             self.assertTrue(scene.get_flag("well_witch_resolved"))
 
+    def test_one_last_look_side_story_can_be_completed_with_a_choice(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scene = WorldScene(FakeApp(), self.world, save_store=SaveStore(Path(folder)))
+            scene.on_enter()
+            scene.story.finish_stage()
+            scene.set_flag("exiled", True)
+            scene.set_flag("arc", 2)
+            village = self.world.load_map("hollowbrook")
+            workshop = self.world.load_map("workshop")
+            return_home = next(obj for obj in village.objects if obj.id == "mira_return")
+            visit = next(obj for obj in workshop.objects if obj.id == "mira_workshop_memory")
+            note = next(obj for obj in workshop.objects if obj.id == "mira_last_note")
+            choice = next(obj for obj in workshop.objects if obj.id == "mira_take_note")
+            self.assertTrue(scene._interact_quest_object(return_home))
+            self.assertTrue(scene._interact_quest_object(visit))
+            self.assertTrue(scene._interact_quest_object(note))
+            self.assertTrue(scene._interact_quest_object(choice))
+            self.assertEqual(scene.quest_journal.status("one_last_look"), "done")
+            self.assertEqual(
+                scene.quest_journal.state["quest_progress"]["one_last_look"]["choices"],
+                ["take_note"],
+            )
+
     def test_accusation_choices_set_story_flags(self):
         state = {"flags": {}, "items": {}, "moods": {}, "quests": {}}
         director = StoryDirector(self.world, FakeApp(), state, None)
