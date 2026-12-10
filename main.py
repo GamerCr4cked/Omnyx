@@ -85,11 +85,11 @@ def main(argv: list[str] | None = None) -> int:
     from game.sdk.loader import World
     from game.sdk.schema import WorldError
 
-    app = App(selftest_frames=args.selftest, screenshot_path=args.screenshot)
-    app.debug = bool(args.debug)
     saves = SaveStore()
 
     if not args.world:
+        app = App(selftest_frames=args.selftest, screenshot_path=args.screenshot)
+        app.debug = bool(args.debug)
         app.set_scene(HubScene(app, saves))
     else:
         world_argument = Path(args.world)
@@ -109,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
         start_x = start_y = None
         if args.at is not None:
             start_x, start_y = args.at
+        app = App(selftest_frames=args.selftest, screenshot_path=args.screenshot)
+        app.debug = bool(args.debug)
         app.set_scene(
             WorldScene(
                 app, world,
