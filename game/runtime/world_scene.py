@@ -218,6 +218,7 @@ class WorldScene(Scene):
             data = self.world.load_map(map_id)
             self._restore_map_state(data, map_id)
             game_map = GameMap(data)
+            self._restore_runtime_map_state(game_map, map_id)
             palette_override = "dream_cold" if data.type == "dream" else None
             renderer = MapRenderer(game_map, self.atlas, palette_override)
             self.map_cache[map_id] = (game_map, renderer)
@@ -685,6 +686,28 @@ class WorldScene(Scene):
     def complete_quest_step(self, quest_id: str, choice: str | None = None) -> bool:
         return self.quest_journal.complete_step(quest_id, choice)
 
+    def _restore_runtime_map_state(self, game_map: GameMap, map_id: str) -> None:
+        states = self._save_data.get("map_states", {})
+        state = states.get(map_id) if isinstance(states, dict) else None
+        if not isinstance(state, dict):
+            return
+        collision = state.get("collision")
+        if (isinstance(collision, list)
+                and len(collision) == game_map.width * game_map.height
+                and all(isinstance(v, int) and not isinstance(v, bool) and v in (0, 1) for v in collision)):
+            game_map.collision = bytearray(collision)
+        resolved = state.get("resolved", [])
+        if isinstance(resolved, list):
+            game_map.resolved = {value for value in resolved if isinstance(value, str)}
+        overrides = state.get("decor_overrides", [])
+        if isinstance(overrides, list):
+            for entry in overrides:
+                if (isinstance(entry, list) and len(entry) == 3
+                        and all(isinstance(v, int) and not isinstance(v, bool) for v in entry)):
+                    x, y, value = entry
+                    if game_map.in_bounds(x, y) and -1 <= value < len(game_map.data.palette):
+                        game_map.decor_overrides[(x, y)] = value
+
     def save_arc_boundary(self) -> None:
         """Hook for story progression to force an autosave at an arc boundary."""
         self._save_game(autosave=True)
@@ -706,7 +729,16 @@ class WorldScene(Scene):
             "visited_maps": sorted(self._visited_maps),
             "map_states": {
                 key: {
-                    "layers": {name: list(values) for name, values in game_map.data.layers.items()},
+                    "layers": {
+                        "ground": list(game_map.data.ground),
+                        "decor": list(game_map.data.decor),
+                        "collision": list(game_map.collision),
+                    },
+                    "collision": list(game_map.collision),
+                    "resolved": sorted(game_map.resolved),
+                    "decor_overrides": [
+                        [x, y, value] for (x, y), value in game_map.decor_overrides.items()
+                    ],
                     "objects": [
                         {"type": obj.type, "id": obj.id, "x": obj.x, "y": obj.y,
                          "w": obj.w, "h": obj.h, "data": dict(obj.data)}
