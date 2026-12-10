@@ -799,6 +799,7 @@ class WorldScene(Scene):
         
         self._draw_location(canvas)
         self._draw_mood_panel(canvas)
+        self._draw_objective(canvas)
         self.combat.draw_hud(canvas, self.app.font_dim)
         if self.story.in_stage:
             self.story.draw_stage(canvas)
@@ -1089,6 +1090,29 @@ class WorldScene(Scene):
             y += 12
 
         canvas.blit(panel, (8, 8))
+
+    def _draw_objective(self, canvas: pygame.Surface) -> None:
+        if self.story.busy:
+            return
+        active = [
+            quest_id for quest_id, status in self.quest_journal.state["quests"].items()
+            if status == "active"
+        ]
+        if not active:
+            return
+        quest_id = "arc1_main" if "arc1_main" in active else active[0]
+        step = self.quest_journal.current_step(quest_id)
+        if step is None:
+            return
+        definition = self.quest_journal.definitions.get(quest_id, {})
+        title = str(definition.get("title", quest_id)).upper()
+        text = str(step.get("text", step.get("id", "")))
+        panel = pygame.Surface((300, 34), pygame.SRCALPHA)
+        panel.fill((11, 10, 16, 185))
+        pygame.draw.line(panel, rgb("gold"), (0, 0), (300, 0), 1)
+        self.app.font_dim.draw(panel, title[:40], 7, 4)
+        self.app.font.draw(panel, text[:48], 7, 17)
+        canvas.blit(panel, (8, 76))
 
     def _draw_location(self, canvas: pygame.Surface) -> None:
         if self.location_timer > 0.0 and self.game_map is not None:
