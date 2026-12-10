@@ -68,6 +68,27 @@ class ExileArcOneTests(unittest.TestCase):
             self.assertEqual(scene.map_id, "ren_house")
             self.assertFalse(scene.game_map.blocked(14, 6))
 
+    def test_well_witch_side_story_can_be_started_and_completed_from_objects(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scene = WorldScene(FakeApp(), self.world, save_store=SaveStore(Path(folder)))
+            scene.on_enter()
+            scene.story.finish_stage()
+            scene._sync_story_party()
+            scene.set_flag("exiled", True)
+            scene.set_flag("arc", 2)
+            village = self.world.load_map("hollowbrook")
+            marra = next(obj for obj in village.objects if obj.id == "marra_well")
+            well = next(obj for obj in village.objects if obj.id == "village_well")
+            echo = next(obj for obj in village.objects if obj.id == "well_echo")
+            choice = next(obj for obj in village.objects if obj.id == "well_tell")
+            self.assertTrue(scene._interact_quest_object(marra))
+            self.assertEqual(scene.quest_journal.current_step("side_well_witch")["id"], "find_echo")
+            self.assertTrue(scene._interact_quest_object(well))
+            self.assertTrue(scene._interact_quest_object(echo))
+            self.assertTrue(scene._interact_quest_object(choice))
+            self.assertEqual(scene.quest_journal.status("side_well_witch"), "done")
+            self.assertTrue(scene.get_flag("well_witch_resolved"))
+
     def test_accusation_choices_set_story_flags(self):
         state = {"flags": {}, "items": {}, "moods": {}, "quests": {}}
         director = StoryDirector(self.world, FakeApp(), state, None)
