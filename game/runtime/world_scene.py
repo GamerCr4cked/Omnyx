@@ -733,6 +733,7 @@ class WorldScene(Scene):
         if actions:
             assert self.game_map is not None
             self.game_map.apply_dream_actions(actions, self.renderer)
+            self.set_flag("dream_action_completed", True)
             self.party_message = "The dream lingers... something has changed."
             self.party_message_timer = 3.0
 
