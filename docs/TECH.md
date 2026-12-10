@@ -31,12 +31,12 @@ No other runtime dependencies. Keep it that way. No networking library is import
 | Property | Value |
 |---|---|
 | Internal resolution | 640×360 |
-| Window | 1280×720 (×2, integer, nearest-neighbour) |
+| Default window | 1280×720; minimum 960×540 |
 | Tile size | 32 px → 20×11.25 tiles visible |
 | Frame rate | 60 FPS, fixed timestep |
-| Fullscreen | togglable, letterboxed, integer scale only |
+| Fullscreen | F11 / Alt+Enter; aspect-preserving fractional fit with letterboxing as needed |
 
-Render everything to a 640×360 surface, then blit it to the window scaled ×2 (or ×3/×4 on bigger displays). Never scale individual sprites — that is what causes shimmer.
+Render everything to a 640×360 logical surface. Fit that surface to the available window/display using one uniform scale (fractional scales are allowed). Centre the viewport and letterbox when the display aspect ratio differs from 16:9; never stretch or crop the logical canvas. Pointer coordinates must use the same viewport size and offset. The windowed dimensions are remembered when toggling fullscreen.
 
 ---
 
@@ -158,7 +158,7 @@ Omnyx/
 
 **Stage mode** is a separate renderer on the same surface: parallax layers, depth-scaled sprites (integer only), light particles, grade and vignette. It shares the palette and the 640×360 target and nothing else. It is a camera and a compositor, not a second game.
 
-**Fonts:** one bitmap font generated at 8 px and 16 px sizes, scaled by the same integer factor as everything else. No TTF at runtime, no anti-aliasing, no blur.
+**Fonts:** gameplay retains the crisp bitmap font. Desktop-facing library UI uses an antialiased system-font wrapper (Segoe UI where available) for readable labels and larger desktop-style typography.
 
 ---
 
@@ -232,9 +232,9 @@ A one-file build starts more slowly because it extracts its bundled resources to
 
 **Bundle:** `worlds/`, `assets/`, and the runtime are embedded in the one-file executable. Player save data stays outside the installation so updates do not overwrite progress.
 
-**Offline by default.** The game makes no network calls. There is no updater, no telemetry, and no remote library in v0.1. This is a deliberate constraint, not a temporary omission: Exile is finished before any of that is considered.
+**Current distribution is offline.** The desktop library is local and the current executable bundles the available content from `worlds/`. There is no in-app game downloader, remote catalogue, telemetry or game-package updater in the current build. See `PLATFORM.md` for the intended platform/game separation and the planned package lifecycle.
 
-**Later: the remote world library.** After Exile is complete, the hub may gain an opt-in catalogue:
+**Planned: downloadable game packages.** The future catalogue/package manager is a platform feature, not an Exile-only feature. Its design requirements are:
 
 - static read-only catalogue over HTTPS
 - data-only world zips, SHA-256 verified before extraction
@@ -279,3 +279,4 @@ A one-file build starts more slowly because it extracts its bundled resources to
 - Combat, dialogue, save/load all functional
 - `tools/validate.py` passes
 - `Omnyx.exe` runs on a clean Windows machine
+\n\n## 12. Platform UI and display assets\n\nThe Omnyx library is a mouse-driven desktop interface, not a keyboard-only console menu. It presents the platform identity, game cards, featured-game artwork, save slots and status information. The backdrop and fallback cover are generated procedurally with pygame primitives, avoiding remote image dependencies. Ground rendering adds deterministic micro-textures to terrain and built surfaces (including grass, dirt, paths, sand, water, stone and wood). These are presentation features; they do not add game-specific logic to the shared runtime.\n\nThe application uses a 640×360 logical canvas. `fit_viewport()` computes the fitted render size, centred offset and uniform scale. Fullscreen toggles use F11 or Alt+Enter. Mouse positions are converted using the exact fitted viewport dimensions and offsets so hit-testing stays aligned at fractional scales.\n
