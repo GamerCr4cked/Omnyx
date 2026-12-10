@@ -17,6 +17,7 @@ from ..sdk.loader import World
 from ..sdk.schema import MapObject
 from ..sdk.spells import load_spells
 from .save import SaveError, SaveStore
+from ..sdk.quests import QuestJournal
 from .actors.player import DIRECTION_ROWS, Player
 from .actors.companion import MOOD_INSTINCT_TENSION, MOOD_JOIN_TRUST
 from .combat.combat import Combat
@@ -54,6 +55,7 @@ class WorldScene(Scene):
         "tether_hooks_pending", "autowalk_steps", "autowalk_dir",
         "_save_store", "_save_slot", "_save_data", "_visited_maps", "_playtime",
         "_ready", "_paused", "_pause_index", "_pause_page",
+        "quest_journal", "item_defs",
     )
 
     def __init__(
@@ -112,6 +114,8 @@ class WorldScene(Scene):
         self._save_store = save_store or SaveStore()
         self._save_slot = save_slot
         self._save_data = dict(save_data or {})
+        self.quest_journal = QuestJournal(world.load_quests(), self._save_data)
+        self.item_defs = world.load_items()
         visited = self._save_data.get("visited_maps", [])
         self._visited_maps = {item for item in visited if isinstance(item, str)} if isinstance(visited, list) else set()
         playtime = self._save_data.get("playtime", 0.0)
@@ -163,6 +167,7 @@ class WorldScene(Scene):
                             if isinstance(value, int) and not isinstance(value, bool):
                                 self.party.moods[character_id][mood] = max(0, min(10, value))
             self.party.hold = bool(party_data.get("hold", False))
+        self.quest_journal.state["moods"] = self.party.moods
 
         stack = self._save_data.get("return_stack", [])
         if isinstance(stack, list):
@@ -644,6 +649,42 @@ class WorldScene(Scene):
                 restored.append(MapObject(kind, object_id, x, y, w, h, dict(extra)))
             data.objects = restored
 
+    def set_flag(self, name: str, value) -> None:
+        """Set a world flag; conditions and quest unlocks read this shared store."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("flag name must be a non-empty string")
+        self.quest_journal.state["flags"][name] = value
+
+    def get_flag(self, name: str, default=None):
+        return self.quest_journal.state["flags"].get(name, default)
+
+    def give_item(self, item_id: str, amount: int = 1) -> bool:
+        """Add a stackable world item. Item counts are keyed by item id."""
+        if item_id not in self.item_defs or not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+            return False
+        inventory = self.quest_journal.state["items"]
+        inventory[item_id] = max(0, int(inventory.get(item_id, 0))) + amount
+        return True
+
+    def remove_item(self, item_id: str, amount: int = 1) -> bool:
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+            return False
+        inventory = self.quest_journal.state["items"]
+        count = inventory.get(item_id, 0)
+        if not isinstance(count, int) or count < amount:
+            return False
+        if count == amount:
+            inventory.pop(item_id, None)
+        else:
+            inventory[item_id] = count - amount
+        return True
+
+    def start_quest(self, quest_id: str) -> bool:
+        return self.quest_journal.start(quest_id)
+
+    def complete_quest_step(self, quest_id: str, choice: str | None = None) -> bool:
+        return self.quest_journal.complete_step(quest_id, choice)
+
     def save_arc_boundary(self) -> None:
         """Hook for story progression to force an autosave at an arc boundary."""
         self._save_game(autosave=True)
@@ -680,14 +721,19 @@ class WorldScene(Scene):
                 "moods": {key: dict(value) for key, value in self.party.moods.items()},
                 "hold": self.party.hold,
             },
-            "flags": state.get("flags", {}),
-            "items": state.get("items", {}),
-            "quests": state.get("quests", {}),
+            "flags": dict(self.quest_journal.state["flags"]),
+            "items": dict(self.quest_journal.state["items"]),
+            "quests": dict(self.quest_journal.state["quests"]),
+            "quest_progress": dict(self.quest_journal.state["quest_progress"]),
+            "xp": self.quest_journal.state["xp"],
+            "moods": {key: dict(value) for key, value in self.party.moods.items()},
         })
         try:
             target_slot = 0 if autosave else self._save_slot
             self._save_store.save(self.world.manifest.id, target_slot, state)
-            self._save_data = state
+            self._save_data.clear()
+            self._save_data.update(state)
+            self.quest_journal.state = self._save_data
         except SaveError as exc:
             log.error("save failed: %s", exc)
             self.party_message = "Save failed. Check available disk space."
@@ -735,15 +781,29 @@ class WorldScene(Scene):
             self.app.font_big.draw_centred(canvas, self._pause_page, 320, 55)
             lines: list[str] = []
             if self._pause_page == "JOURNAL":
-                quests = self._save_data.get("quests", {})
-                lines = [f"{key}: {value}" for key, value in quests.items()] if isinstance(quests, dict) else []
+                quests = self.quest_journal.state["quests"]
+                for quest_id, status in quests.items():
+                    definition = self.quest_journal.definitions.get(quest_id, {})
+                    title = str(definition.get("title", quest_id))
+                    lines.append(f"{status.upper()}: {title}")
+                    if status == "active":
+                        step = self.quest_journal.current_step(quest_id)
+                        if step:
+                            lines.append("  " + str(step.get("text", step.get("id", ""))))
+                if not lines:
+                    lines = ["No quests recorded yet."]
             elif self._pause_page == "PARTY":
                 lines = [f"{key.upper()}  T{m.get('trust', 0)} W{m.get('warmth', 0)} N{m.get('tension', 0)}"
                          for key, m in self.party.moods.items()]
                 lines.insert(0, "JOINED: " + (", ".join(sorted(self.party.joined)) or "NONE"))
             elif self._pause_page == "ITEMS":
-                items = self._save_data.get("items", {})
-                lines = [f"{key}: {value}" for key, value in items.items()] if isinstance(items, dict) else []
+                items = self.quest_journal.state["items"]
+                for item_id, count in items.items():
+                    definition = self.item_defs.get(item_id)
+                    name = definition.name if definition else item_id
+                    lines.append(f"{name}: {count}")
+                if not lines:
+                    lines = ["Your inventory is empty."]
             elif self._pause_page == "MAP":
                 lines = ["CURRENT: " + self.map_id] + ["VISITED: " + name for name in sorted(self._visited_maps)]
             elif self._pause_page == "OPTIONS":
