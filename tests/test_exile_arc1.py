@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import pygame
+
+from game.core.paths import WORLDS_DIR
+from game.runtime.save import SaveStore
+from game.runtime.world_scene import WorldScene
+from game.sdk.loader import World
+from game.sdk.validation import validate_world
+from game.runtime.story import StoryDirector
+from tests.support import FakeApp, boot_pygame
+
+
+class ExileArcOneTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        boot_pygame()
+        cls.path = WORLDS_DIR / "exile"
+        cls.world = World.open(cls.path)
+
+    def test_exile_world_validates_with_assets(self):
+        report = validate_world(self.path, check_assets=True)
+        self.assertTrue(report.ok, "\n".join(report.errors))
+        self.assertEqual(report.world_id, "exile")
+        self.assertGreaterEqual(report.map_count, 8)
+        self.assertGreaterEqual(report.quest_count, 3)
+        self.assertGreaterEqual(report.dialogue_count, 5)
+
+    def test_hollowbrook_is_sixty_by_forty_and_has_four_interiors(self):
+        village = self.world.load_map("hollowbrook")
+        self.assertEqual((village.width, village.height), (60, 40))
+        targets = {
+            obj.get("to_map") for obj in village.objects_of("door")
+        }
+        self.assertTrue({"ren_house", "workshop", "town_hall", "general_store"} <= targets)
+
+    def test_intro_stage_starts_and_unlocks_arc_quest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = FakeApp()
+            scene = WorldScene(app, self.world, save_store=SaveStore(Path(folder)))
+            scene.on_enter()
+            self.assertEqual(scene.story.stage_id, "opening_dream")
+            for _ in range(5):
+                app.input.hit_keys = {pygame.K_RETURN}
+                scene.story.update(1 / 60, app.input)
+                app.input.hit_keys.clear()
+            self.assertFalse(scene.story.busy)
+            scene._sync_story_party()
+            self.assertTrue(scene.get_flag("intro_seen"))
+            self.assertEqual(scene.quest_journal.status("arc1_main"), "active")
+
+    def test_dream_anchor_opens_the_real_house_door(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scene = WorldScene(FakeApp(), self.world, save_store=SaveStore(Path(folder)))
+            scene.on_enter()
+            scene.story.finish_stage()
+            scene._sync_story_party()
+            scene._sleep()
+            self.assertEqual(scene.map_id, "ren_house_dream")
+            self.assertTrue(scene.dream_active)
+            scene.player.place_at(13, 6, "right")
+            self.assertTrue(scene._try_dream_anchor())
+            scene.apply_dream_actions()
+            self.assertEqual(scene.map_id, "ren_house")
+            self.assertFalse(scene.game_map.blocked(14, 6))
+
+    def test_accusation_choices_set_story_flags(self):
+        state = {"flags": {}, "items": {}, "moods": {}, "quests": {}}
+        director = StoryDirector(self.world, FakeApp(), state, None)
+        self.assertTrue(director.start_dialogue("accusation"))
+        keys = FakeApp().input
+        # Advance the opening statements until the choice line.
+        while director.dialogue.current and not director.dialogue.current.choices:
+            keys.hit_keys = {pygame.K_RETURN}
+            director.update(1 / 60, keys)
+            keys.hit_keys.clear()
+        self.assertTrue(director.dialogue.current.choices)
+        keys.hit_keys = {pygame.K_DOWN}
+        director.update(1 / 60, keys)
+        keys.hit_keys.clear()
+        keys.hit_keys = {pygame.K_RETURN}
+        director.update(1 / 60, keys)
+        keys.hit_keys.clear()
+        while director.dialogue is not None:
+            keys.hit_keys = {pygame.K_RETURN}
+            director.update(1 / 60, keys)
+            keys.hit_keys.clear()
+        self.assertEqual(state["flags"]["accusation_response"], "question")
+        self.assertTrue(state["flags"]["accusation_resolved"])
+
+
+if __name__ == "__main__":
+    unittest.main()
