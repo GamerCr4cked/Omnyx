@@ -39,6 +39,22 @@ class SaveStoreTests(unittest.TestCase):
         with self.assertRaises(SaveError):
             self.store.path_for("demo", 4)
 
+    def test_autosave_is_separate_from_three_manual_slots(self):
+        self.store.save("demo", 0, {"map": "cottage", "playtime": 30})
+        self.store.save("demo", 1, {"map": "village"})
+        self.assertEqual(self.store.load("demo", 0)["map"], "cottage")
+        self.assertEqual(self.store.load("demo", 1)["map"], "village")
+        self.assertIsNone(self.store.list_slots("demo")[1])
+        self.assertEqual(self.store.path_for("demo", 0).name, "autosave.json")
+
+    def test_corrupt_save_is_reported_without_crashing_slot_listing(self):
+        path = self.store.path_for("demo", 3)
+        path.parent.mkdir(parents=True)
+        path.write_text("{broken")
+        self.assertTrue(self.store.list_slots("demo")[2]["corrupt"])
+        with self.assertRaisesRegex(SaveError, "unreadable"):
+            self.store.load("demo", 3)
+
     def test_v0_migrates_without_losing_existing_fields(self):
         path = self.store.path_for("demo", 1)
         path.parent.mkdir(parents=True)
