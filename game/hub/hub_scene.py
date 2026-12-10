@@ -246,7 +246,6 @@ class HubScene(Scene):
 
             # Save slots as compact, readable cards.
             self.app.ui_font_big.draw(canvas, "SAVE DATA", 144, 275)
-            self.app.ui_font_dim.draw(canvas, "SELECT A SLOT", 234, 280)
             for index, rect in enumerate(self.slot_rects):
                 slot = index + 1
                 active = self.slot == slot
@@ -268,6 +267,6 @@ class HubScene(Scene):
         # Footer / toast.
         pygame.draw.line(canvas, rgb("line"), (144, 345), (626, 345), 1)
         if self.message_timer > 0:
-            self.app.ui_font_dim.draw(canvas, self.message[:74], 146, 349)
+            self.app.ui_font_dim.draw(canvas, self.message[:74], 146, 347)
         else:
-            self.app.ui_font_dim.draw(canvas, "F11 FULLSCREEN     ESC QUIT     CLICK A WORLD TO SELECT", 146, 349)
+            self.app.ui_font_dim.draw(canvas, "F11 FULLSCREEN     ESC QUIT     CLICK A WORLD TO SELECT", 146, 347)
