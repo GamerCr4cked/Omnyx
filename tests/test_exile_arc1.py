@@ -143,6 +143,28 @@ class ExileArcOneTests(unittest.TestCase):
                 ["take_note"],
             )
 
+    def test_stage_renderer_keeps_last_shot_visible_during_fade_out(self):
+        app = FakeApp()
+        director = StoryDirector(
+            self.world, app,
+            {"flags": {}, "items": {}, "moods": {}, "quests": {}},
+            None,
+        )
+        director.stage = {
+            "id": "render_guard",
+            "title": "Render guard",
+            "shots": [{"speaker": "narrator", "text": "Final shot."}],
+            "cast": {},
+        }
+        director.stage_id = "render_guard"
+        director.shot_index = 1  # update() sets this while the final fade-out runs.
+        director.stage_transition = "out"
+        director.draw_stage(pygame.Surface((640, 360)))
+
+        # Malformed/empty stage data must also fail closed rather than crash.
+        director.stage["shots"] = []
+        director.draw_stage(pygame.Surface((640, 360)))
+
     def test_accusation_choices_set_story_flags(self):
         state = {"flags": {}, "items": {}, "moods": {}, "quests": {}}
         director = StoryDirector(self.world, FakeApp(), state, None)
