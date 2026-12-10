@@ -46,54 +46,7 @@ jobs:
         shell: pwsh
         run: |
           $current = (Get-Content VERSION -Raw).Trim()
-          $match = [regex]::Match($current, '^(\d+)\.(\d+)\.(\d+)
-          $next = "$major.$minor.$patch"
-          Set-Content -Path VERSION -Value $next -NoNewline -Encoding ascii
-          "OMNYX_VERSION=$next" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Build standalone Windows executable
-        shell: pwsh
-        run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name "Omnyx-$env:OMNYX_VERSION" --add-data "assets;assets" --add-data "worlds;worlds" --collect-all pygame main.py
-          if (-not (Test-Path "dist/Omnyx-$env:OMNYX_VERSION.exe")) {
-            throw "PyInstaller did not produce the expected executable."
-          }
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Omnyx-Windows-${{ env.OMNYX_VERSION }}
-          path: dist/Omnyx-*.exe
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Publish to rolling continuous release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: continuous
-          target_commitish: main
-          name: Omnyx - Latest Continuous Build
-          body: |
-            Automated Windows build from the latest tested main commit.
-            Download the versioned EXE below and run it.
-            This is an early testing build; expect unfinished features.
-          prerelease: true
-          make_latest: false
-          files: dist/Omnyx-*.exe
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          generate_release_notes: false
-
-      - name: Commit version bump
-        shell: pwsh
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add VERSION
-          git commit -m "chore(release): v$env:OMNYX_VERSION [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
-)
+          $match = [regex]::Match($current, '^(\d+)\.(\d+)\.(\d+)$')
           if (-not $match.Success) {
             throw "VERSION must use MAJOR.MINOR.PATCH; got '$current'"
           }
@@ -144,5 +97,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add VERSION
           git commit -m "chore(release): v$env:OMNYX_VERSION [skip ci]"
-          git pull --rebase origin main
           git push origin HEAD:main
