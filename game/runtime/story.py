@@ -283,7 +283,13 @@ class StoryDirector:
         mid = set_data.get("mid", [23, 31, 46])
         ground = set_data.get("ground", [17, 20, 28])
         foreground = set_data.get("foreground", [8, 11, 18])
-        shot = self.stage["shots"][self.shot_index]
+        shots = self.stage.get("shots")
+        if not isinstance(shots, list) or not shots:
+            return
+        # During the final shot's fade-out, update() advances shot_index
+        # to len(shots). Keep rendering the last valid shot until the fade ends.
+        shot_index = max(0, min(self.shot_index, len(shots) - 1))
+        shot = shots[shot_index]
         camera = str(shot.get("camera", "hold"))
         drift = int(min(14.0, self.shot_timer * 8.0))
         shift = -drift if camera == "pan_left" else drift if camera == "pan_right" else 0
