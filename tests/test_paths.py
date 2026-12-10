@@ -21,10 +21,11 @@ class ProjectRootTests(unittest.TestCase):
             self.assertEqual(project_root(), Path("C:/Temp/_MEI12345"))
 
     def test_onedir_bundle_falls_back_to_executable_directory(self):
+        executable = Path(sys.executable).resolve().parent / "Omnyx.exe"
         with patch.object(sys, "frozen", True, create=True), patch.object(
             sys, "_MEIPASS", None, create=True
-        ), patch.object(sys, "executable", "C:/Apps/Omnyx/Omnyx.exe"):
-            self.assertEqual(project_root(), Path("C:/Apps/Omnyx"))
+        ), patch.object(sys, "executable", str(executable)):
+            self.assertEqual(project_root(), executable.parent)
 
 
 if __name__ == "__main__":
