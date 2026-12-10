@@ -114,6 +114,22 @@ class WorldScene(Scene):
         self._save_store = save_store or SaveStore()
         self._save_slot = save_slot
         self._save_data = dict(save_data or {})
+        for key in ("flags", "items", "moods", "quests", "quest_progress"):
+            if not isinstance(self._save_data.get(key), dict):
+                self._save_data[key] = {}
+        xp = self._save_data.get("xp", 0)
+        if not isinstance(xp, int) or isinstance(xp, bool):
+            self._save_data["xp"] = 0
+        for quest_id, progress in list(self._save_data["quest_progress"].items()):
+            if not isinstance(progress, dict):
+                self._save_data["quest_progress"].pop(quest_id, None)
+                continue
+            step = progress.get("step", 0)
+            if not isinstance(step, int) or isinstance(step, bool) or step < 0:
+                progress["step"] = 0
+            choices = progress.get("choices", [])
+            if not isinstance(choices, list) or not all(isinstance(item, str) for item in choices):
+                progress["choices"] = []
         self.quest_journal = QuestJournal(world.load_quests(), self._save_data)
         self.item_defs = world.load_items()
         visited = self._save_data.get("visited_maps", [])
@@ -664,7 +680,10 @@ class WorldScene(Scene):
         if item_id not in self.item_defs or not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
             return False
         inventory = self.quest_journal.state["items"]
-        inventory[item_id] = max(0, int(inventory.get(item_id, 0))) + amount
+        current = inventory.get(item_id, 0)
+        if not isinstance(current, int) or isinstance(current, bool):
+            current = 0
+        inventory[item_id] = max(0, current) + amount
         return True
 
     def remove_item(self, item_id: str, amount: int = 1) -> bool:
