@@ -140,7 +140,7 @@ class HubScene(Scene):
         pygame.draw.polygon(canvas, rgb("aqua"), [(20, 16), (26, 22), (20, 28), (14, 22)])
         pygame.draw.line(canvas, rgb("white"), (20, 16), (20, 28), 1)
         self.app.ui_font_brand.draw(canvas, "OMNYX", 40, 13)
-        self.app.ui_font_dim.draw(canvas, "WORLDS, WITHOUT LIMITS", 112, 22)
+        self.app.ui_font_dim.draw(canvas, "WORLDS, WITHOUT LIMITS", 130, 22)
 
     def _draw_hero(self, canvas: pygame.Surface) -> None:
         rect = pygame.Rect(344, 112, 282, 156)
