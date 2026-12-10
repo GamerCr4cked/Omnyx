@@ -136,7 +136,10 @@ class SaveStore:
 
 
 def format_playtime(seconds: float) -> str:
-    seconds = max(0, int(seconds))
+    try:
+        seconds = max(0, int(float(seconds)))
+    except (TypeError, ValueError, OverflowError):
+        seconds = 0
     hours, remainder = divmod(seconds, 3600)
     minutes = remainder // 60
     return f"{hours}H {minutes:02d}M" if hours else f"{minutes}M"
