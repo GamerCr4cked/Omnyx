@@ -2,9 +2,9 @@
 
 Entry point. Boots the application shell and opens a world.
 
-    python main.py                          play the default world
+    python main.py                          open the world hub
     python main.py --world exile            play another folder in worlds/
-    python main.py --map cottage --at 9,8   jump to a map for development
+    python main.py --world _template --map cottage --at 9,8   jump to a map for development
     python main.py --selftest 120           headless, exits on its own
 """
 
