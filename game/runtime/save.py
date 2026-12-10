@@ -90,7 +90,7 @@ class SaveStore:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temp_name, path)
-        except OSError as exc:
+        except (OSError, TypeError, ValueError) as exc:
             if temp_name:
                 try:
                     Path(temp_name).unlink(missing_ok=True)
@@ -112,7 +112,7 @@ class SaveStore:
         if data.get("world") != world_id:
             raise SaveError("save belongs to a different world")
         version = data.get("version", 0)
-        if not isinstance(version, int) or version > SAVE_VERSION or version < 0:
+        if not isinstance(version, int) or isinstance(version, bool) or version > SAVE_VERSION or version < 0:
             raise SaveError(f"unsupported save version: {version!r}")
         while version < SAVE_VERSION:
             data = self._migrate(version, data)
