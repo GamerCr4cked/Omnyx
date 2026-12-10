@@ -78,7 +78,9 @@ class StoryDirector:
                 if key in self.state.get("party", {}).get("joined", [])
             )
             self.dialogue = DialogueSession(
-                data, self.state, player_name="Ren", party_names=names
+                data, self.state,
+                player_name=str(self.world.manifest.raw.get("player_name", "Traveler")),
+                party_names=names
             )
         except (WorldError, ValueError, TypeError) as exc:
             self.app.scene.party_message = f"Dialogue unavailable: {exc}"
@@ -182,8 +184,8 @@ class StoryDirector:
     def _speaker_name(self, speaker: str) -> str:
         if speaker in ("", "narrator"):
             return " "
-        if speaker == "ren":
-            return "Ren"
+        if speaker == self.world.manifest.playable:
+            return str(self.world.manifest.raw.get("player_name", "Player"))
         definition = self.characters.get(speaker)
         return definition.name if definition else speaker.replace("_", " ").title()
 
@@ -224,7 +226,7 @@ class StoryDirector:
             return {}
 
     def _sheet(self, character_id: str) -> SpriteSheet | None:
-        if character_id == "ren":
+        if character_id == self.world.manifest.playable:
             return self.player_sheet
         if character_id not in self.characters:
             return None
