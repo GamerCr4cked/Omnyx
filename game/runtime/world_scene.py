@@ -112,8 +112,10 @@ class WorldScene(Scene):
         self._save_store = save_store or SaveStore()
         self._save_slot = save_slot
         self._save_data = dict(save_data or {})
-        self._visited_maps = set(self._save_data.get("visited_maps", []))
-        self._playtime = max(0.0, float(self._save_data.get("playtime", 0.0)))
+        visited = self._save_data.get("visited_maps", [])
+        self._visited_maps = {item for item in visited if isinstance(item, str)} if isinstance(visited, list) else set()
+        playtime = self._save_data.get("playtime", 0.0)
+        self._playtime = max(0.0, float(playtime)) if isinstance(playtime, (int, float)) else 0.0
         self._ready = False
         self._paused = False
         self._pause_index = 0
@@ -149,9 +151,9 @@ class WorldScene(Scene):
 
         party_data = self._save_data.get("party", {})
         if isinstance(party_data, dict):
-            joined = party_data.get("joined", [])
+            joined = party_data.get("joined")
             if isinstance(joined, list):
-                self.party.joined = {item for item in joined if item in self.party.characters}
+                self.party.joined = {item for item in joined if isinstance(item, str) and item in self.party.characters}
             moods = party_data.get("moods", {})
             if isinstance(moods, dict):
                 for character_id, values in moods.items():
@@ -209,6 +211,7 @@ class WorldScene(Scene):
         cached = self.map_cache.get(map_id)
         if cached is None:
             data = self.world.load_map(map_id)
+            self._restore_map_state(data, map_id)
             game_map = GameMap(data)
             palette_override = "dream_cold" if data.type == "dream" else None
             renderer = MapRenderer(game_map, self.atlas, palette_override)
@@ -600,6 +603,37 @@ class WorldScene(Scene):
     def on_exit(self) -> None:
         self._save_game()
 
+    def _restore_map_state(self, data, map_id: str) -> None:
+        """Reapply validated mutable map data captured by the save slot."""
+        states = self._save_data.get("map_states", {})
+        state = states.get(map_id) if isinstance(states, dict) else None
+        if not isinstance(state, dict):
+            return
+        layers = state.get("layers", {})
+        if isinstance(layers, dict):
+            for name in ("ground", "decor", "collision"):
+                values = layers.get(name)
+                if (isinstance(values, list) and len(values) == data.width * data.height
+                        and all(isinstance(v, int) and not isinstance(v, bool) for v in values)):
+                    data.layers[name] = list(values)
+        objects = state.get("objects")
+        if isinstance(objects, list):
+            restored = []
+            for item in objects:
+                if not isinstance(item, dict):
+                    continue
+                kind, object_id = item.get("type"), item.get("id")
+                x, y = item.get("x"), item.get("y")
+                w, h = item.get("w", 1), item.get("h", 1)
+                extra = item.get("data", {})
+                if (not isinstance(kind, str) or not isinstance(object_id, str)
+                        or not all(isinstance(v, int) and not isinstance(v, bool) for v in (x, y, w, h))
+                        or not isinstance(extra, dict) or x < 0 or y < 0
+                        or w < 1 or h < 1 or x + w > data.width or y + h > data.height):
+                    continue
+                restored.append(MapObject(kind, object_id, x, y, w, h, dict(extra)))
+            data.objects = restored
+
     def _save_game(self) -> None:
         if not self._ready or self.player is None or self.dream_active:
             return
@@ -615,6 +649,17 @@ class WorldScene(Scene):
             "tether": self.player.tether.current,
             "playtime": round(self._playtime, 2),
             "visited_maps": sorted(self._visited_maps),
+            "map_states": {
+                key: {
+                    "layers": {name: list(values) for name, values in game_map.data.layers.items()},
+                    "objects": [
+                        {"type": obj.type, "id": obj.id, "x": obj.x, "y": obj.y,
+                         "w": obj.w, "h": obj.h, "data": dict(obj.data)}
+                        for obj in game_map.data.objects
+                    ],
+                }
+                for key, (game_map, _renderer) in self.map_cache.items()
+            },
             "return_stack": [list(entry) for entry in self.return_stack],
             "party": {
                 "joined": sorted(self.party.joined),
