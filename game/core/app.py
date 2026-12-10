@@ -84,6 +84,8 @@ class App:
                 if self.selftest_frames and self.frames >= self.selftest_frames:
                     self.running = False
         finally:
+            if self.scene is not None:
+                self.scene.on_exit()
             pygame.quit()
             log.info("omnyx stopped after %d frames", self.frames)
 
@@ -116,10 +118,6 @@ class App:
                 if event.key == pygame.K_F3:
                     self.debug = not self.debug
                     continue
-                if event.key == pygame.K_ESCAPE:
-                    self.running = False
-                    continue
-
             self.input.handle(event)
             if self.scene is not None:
                 self.scene.handle(event)
