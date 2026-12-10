@@ -115,7 +115,11 @@ Development flags:
 | `--selftest FRAMES` | run headless for N frames and exit |
 | `--screenshot PATH` | write the final frame (with `--selftest`) |
 
-Build a release: `.\build.ps1` (arrives with M7).
+## Windows test builds
+
+Every successful update merged into `main` runs the Windows release workflow. It runs the unit tests, increments the patch version in `VERSION`, builds a standalone Windows executable, and uploads it to the rolling [continuous release](https://github.com/GamerCr4cked/Omnyx/releases/tag/continuous).
+
+Download the newest `Omnyx-X.Y.Z.exe` from that release. Older versioned builds remain available there. Pull requests run tests but do not publish builds; only updates on `main` produce a release.
 
 ---
 
