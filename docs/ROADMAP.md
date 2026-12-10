@@ -306,7 +306,7 @@ M12 Release             [ ]
 |---|---|---|
 | Ending: what is under Hollowbrook? | M9 | before M8 starts |
 | Does the player name Ren, or is he fixed? | M6 | before M6 |
-| Inventory scope — how many item slots? | M5 | before M5 |
+| Inventory scope — how many item slots? | M5 | **Settled:** stack-based item counts keyed by item id; each ItemDef controls stack size, no fixed grid capacity. |
 | Can companions be permanently lost? | M8 | before M8 |
 | Difficulty options? | M7 | before M7 |
 
