@@ -32,6 +32,9 @@ class SaveStoreTests(unittest.TestCase):
 
     def test_wrong_world_and_bad_slot_are_rejected(self):
         self.store.save("demo", 1, {"map": "village"})
+        wrong_world_path = self.store.path_for("other", 1)
+        wrong_world_path.parent.mkdir(parents=True)
+        wrong_world_path.write_text(json.dumps({"world": "demo", "version": SAVE_VERSION}))
         with self.assertRaisesRegex(SaveError, "different world"):
             self.store.load("other", 1)
         with self.assertRaises(SaveError):
