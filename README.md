@@ -12,7 +12,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 
 ## Status
 
-**Phase:** M5 Hub and saving implementation in progress on branch `m5-hub-save`; M4 World SDK is merged. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
+**Phase:** M5 Hub + Save complete; M4 World SDK and M5 are ready for merge. M6 Arc 1 is next. The current build has grid exploration, party AI, combat, Dreamreach and Tether foundations, plus a data-driven world SDK for dialogue, banter, quests, items, conditional map overlays, validation and world scaffolding.
 
 | | |
 |---|---|
@@ -45,7 +45,10 @@ What works today:
 - SDK dialogue flow supports conditional lines and choices, branching labels, flag updates, and text tokens (presentation UI still pending)
 - SDK quest journal supports arc/condition unlocks, step progression, choice recording, and completion rewards; dialogue, quest, banter, item and overlay data are validated through the world SDK
 - Conditional map overlays alter collision, decor and placed objects per save-state snapshot without mutating the cached base map
-- World authoring tools: `python tools/validate.py worlds/_template` and `python tools/new_world.py "My World"`
+- Offline world hub with optional cover thumbnails, title/blurb, progress summaries, three manual slots and a separate autosave
+- Versioned atomic save/load outside the install folder; player resources, party/moods, quests, inventory, flags, visited maps and map mutations persist
+- Esc pause menu with Journal, Party, Items, Map and Options pages; Save + Hub and Save + Quit actions
+- Automated end-to-end hub → new game → save → return → continue coverage\n- World authoring tools: `python tools/validate.py worlds/_template` and `python tools/new_world.py "My World"`
 - The neutral `_template` showcase includes dialogue, choices, portrait metadata, banter, quests, items and conditional overlays
 - Unit tests cover runtime combat and Dreamreach, party/mood behavior, manifest schemas, condition evaluation, dialogue/quest progression, banter selection, map overlays, whole-world validation and world scaffolding
 
