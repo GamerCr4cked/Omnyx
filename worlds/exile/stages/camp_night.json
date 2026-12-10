@@ -1,0 +1,20 @@
+{
+  "id": "camp_night",
+  "sky": [
+    13,
+    19,
+    34
+  ],
+  "far": [
+    30,
+    38,
+    53
+  ],
+  "ground": [
+    15,
+    18,
+    23
+  ],
+  "fire_x": 320,
+  "particles": "embers"
+}
