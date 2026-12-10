@@ -41,6 +41,7 @@ class StoryDirector:
         "world", "app", "state", "characters", "sheets", "player_sheet",
         "dialogue", "dialogue_id", "choice_index", "stage", "stage_id",
         "shot_index", "shot_timer", "stage_skip", "last_speaker", "completed_stage",
+        "stage_transition", "stage_transition_timer",
     )
 
     def __init__(self, world, app, state: dict[str, Any], player_sheet: SpriteSheet):
@@ -60,6 +61,8 @@ class StoryDirector:
         self.stage_skip = False
         self.last_speaker = ""
         self.completed_stage = ""
+        self.stage_transition = "idle"
+        self.stage_transition_timer = 0.0
 
     @property
     def busy(self) -> bool:
@@ -109,6 +112,8 @@ class StoryDirector:
         self.shot_index = 0
         self.shot_timer = 0.0
         self.stage_skip = False
+        self.stage_transition = "in"
+        self.stage_transition_timer = 0.0
         return True
 
     def finish_stage(self, skipped: bool = False) -> None:
@@ -141,6 +146,8 @@ class StoryDirector:
             self.state.setdefault("flags", {})[f"stage_{self.stage_id}_skipped"] = True
         self.stage = None
         self.stage_id = ""
+        self.stage_transition = "idle"
+        self.stage_transition_timer = 0.0
         self.completed_stage = completed_id
 
     def take_completed_stage(self) -> str:
@@ -150,16 +157,29 @@ class StoryDirector:
 
     def update(self, dt: float, keys) -> None:
         if self.stage is not None:
+            if self.stage_transition in {"in", "out"}:
+                self.stage_transition_timer += dt
+                if self.stage_transition_timer >= 0.7:
+                    if self.stage_transition == "in":
+                        self.stage_transition = "idle"
+                        self.stage_transition_timer = 0.0
+                    else:
+                        self.finish_stage(skipped=self.stage_skip)
+                return
             self.shot_timer += dt
             if keys.hit(pygame.K_ESCAPE):
-                self.finish_stage(skipped=True)
+                self.stage_skip = True
+                self.stage_transition = "out"
+                self.stage_transition_timer = 0.0
                 return
             if keys.hit(pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
                 shots = self.stage["shots"]
                 self.shot_index += 1
                 self.shot_timer = 0.0
                 if self.shot_index >= len(shots):
-                    self.finish_stage()
+                    self.stage_skip = False
+                    self.stage_transition = "out"
+                    self.stage_transition_timer = 0.0
             return
 
         if self.dialogue is None:
@@ -310,3 +330,9 @@ class StoryDirector:
         for index, text in enumerate(_wrap(self.app.font, str(line.get("text", "")), 548)[:2]):
             self.app.font.draw(canvas, text, 42, 301 + index * 12)
         self.app.font_dim.draw(canvas, "ESC SKIP  |  ENTER CONTINUE", 410, 331)
+        if self.stage_transition in {"in", "out"}:
+            progress = min(1.0, self.stage_transition_timer / 0.7)
+            alpha = int(255 * (1.0 - progress if self.stage_transition == "in" else progress))
+            shade = pygame.Surface((640, 360), pygame.SRCALPHA)
+            shade.fill((0, 0, 0, alpha))
+            canvas.blit(shade, (0, 0))
