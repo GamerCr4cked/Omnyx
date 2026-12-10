@@ -1,0 +1,20 @@
+{
+  "id": "dream_void",
+  "sky": [
+    7,
+    8,
+    23
+  ],
+  "far": [
+    26,
+    27,
+    61
+  ],
+  "ground": [
+    12,
+    12,
+    32
+  ],
+  "fire_x": 320,
+  "particles": "stars"
+}
