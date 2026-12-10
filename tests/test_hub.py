@@ -29,12 +29,12 @@ class HubFlowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         boot_pygame()
-        cls.world = World.open(WORLDS_DIR / "_template")
+        cls.world = World.open(WORLDS_DIR / "exile")
 
-    def select_template(self, hub):
+    def select_exile(self, hub):
         hub.selected = next(
             index for index, world in enumerate(hub.worlds)
-            if world.manifest.id == "template"
+            if world.manifest.id == "exile"
         )
 
     def test_hub_new_game_save_quit_and_continue(self):
@@ -44,7 +44,7 @@ class HubFlowTests(unittest.TestCase):
 
             hub = HubScene(app, saves)
             hub.on_enter()
-            self.select_template(hub)
+            self.select_exile(hub)
             hub.slot = 2
             hub._launch()
             self.assertIsInstance(app.scene, WorldScene)
@@ -57,7 +57,7 @@ class HubFlowTests(unittest.TestCase):
             # Returning to the hub flushes the manual slot and autosave.
             app.set_scene(HubScene(app, saves))
             resumed_hub = app.scene
-            self.select_template(resumed_hub)
+            self.select_exile(resumed_hub)
             resumed_hub.slot = 2
             resumed_hub._launch()
 
