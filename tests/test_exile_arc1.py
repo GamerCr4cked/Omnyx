@@ -29,6 +29,7 @@ class ExileArcOneTests(unittest.TestCase):
         self.assertGreaterEqual(report.map_count, 8)
         self.assertGreaterEqual(report.quest_count, 3)
         self.assertGreaterEqual(report.dialogue_count, 5)
+        self.assertGreaterEqual(report.stage_count, 4)
 
     def test_hollowbrook_is_sixty_by_forty_and_has_four_interiors(self):
         village = self.world.load_map("hollowbrook")
