@@ -595,13 +595,6 @@ class WorldScene(Scene):
                 and not self.get_flag("exile_arrived", False)
                 and not self.story.busy):
             self.set_flag("exile_arrived", True)
-            self.party.joined.update(
-                item for item in ("fen", "mira", "ysolde", "bram")
-                if item in self.party.characters
-            )
-            party_data = self._save_data.setdefault("party", {})
-            if isinstance(party_data, dict):
-                party_data["joined"] = sorted(self.party.joined)
             self._enter_map("road", 4, 10, "right")
             return
 
