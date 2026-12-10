@@ -97,6 +97,18 @@ func load_stage(stage_id: String) -> Dictionary:
 	return read_json(root_dir.path_join("stages").path_join(stage_id + ".json"))
 
 
+func load_story(story_id: String) -> Dictionary:
+	if story_id == "":
+		return {}
+	return read_json(root_dir.path_join("story").path_join(story_id + ".json"))
+
+
+func load_dialogue(dialogue_id: String) -> Dictionary:
+	if dialogue_id == "":
+		return {}
+	return read_json(root_dir.path_join("dialogue").path_join(dialogue_id + ".json"))
+
+
 func load_character(character_id: String) -> Dictionary:
 	if character_id == "":
 		return {}
