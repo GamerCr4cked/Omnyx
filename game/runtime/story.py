@@ -267,28 +267,25 @@ class StoryDirector:
         pygame.draw.rect(canvas, ground_colour, (0, 250, 640, 110))
         pygame.draw.polygon(canvas, front_colour, [(0, 330), (105, 306), (210, 334), (370, 310), (500, 338), (640, 316), (640, 360), (0, 360)])
         cast = self.stage.get("cast", {})
-        slots = {"back": (105, 204, 1), "mid": (235, 218, 2), "front": (365, 230, 3)}
+        positions: dict[str, int] = {}
+        depth_slots = {"back": (172, 1), "mid": (196, 2), "front": (218, 3)}
         if isinstance(cast, dict):
-            for character_id, depth in cast.items():
-                if character_id == "ren":
-                    continue
-                x, y, scale = slots.get(depth, slots["mid"])
+            cast_items = list(cast.items())
+            spacing = 520 / max(1, len(cast_items))
+            for index, (character_id, depth) in enumerate(cast_items):
+                y, scale = depth_slots.get(depth, depth_slots["mid"])
+                centre = int(60 + spacing * (index + 0.5))
+                positions[character_id] = centre
                 sheet = self._sheet(character_id)
                 if sheet is not None:
                     frame = sheet.frame(0, 0)
                     if scale > 1:
                         frame = pygame.transform.scale(frame, (TILE * scale, TILE * scale))
-                    canvas.blit(frame, (x - (frame.get_width() - TILE) // 2, y - (frame.get_height() - TILE)))
+                    canvas.blit(frame, (centre - frame.get_width() // 2, y - frame.get_height() + TILE))
                 else:
-                    pygame.draw.rect(canvas, (8, 10, 17), (x, y, 28, 42))
+                    pygame.draw.rect(canvas, (8, 10, 17), (centre - 14, y - 40, 28, 40))
         focus = shot.get("focus", "")
-        if focus == "ren":
-            focus_x = 505
-            pygame.draw.rect(canvas, (70, 61, 54), (focus_x, 210, 34, 52))
-        elif focus in cast and isinstance(cast, dict):
-            focus_x = slots.get(cast[focus], slots["mid"])[0]
-        else:
-            focus_x = 320
+        focus_x = positions.get(focus, 320)
         halo = pygame.Surface((160, 180), pygame.SRCALPHA)
         pygame.draw.ellipse(halo, (235, 151, 75, 24), (0, 0, 160, 180))
         canvas.blit(halo, (focus_x - 65, 130))
