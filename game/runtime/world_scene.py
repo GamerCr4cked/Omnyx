@@ -272,6 +272,8 @@ class WorldScene(Scene):
 
         self.party.on_map_enter(self.player, game_map, renderer)
         self.combat.on_map_enter(game_map, renderer, self.player, self.party)
+        if map_id == "road" and self.combat.enemies:
+            self.set_flag("wolf_tutorial_started", True)
         if not self.dream_active:
             self.safe_point = (map_id, tx, ty, facing)
         self.camera.set_bounds(game_map.pixel_width, game_map.pixel_height)
@@ -352,6 +354,7 @@ class WorldScene(Scene):
             return
         if self.story.busy:
             self.story.update(dt, self.app.input)
+            self.story.take_completed_stage()
             self._sync_story_party()
             self._save_game(autosave=True)
             return
@@ -431,6 +434,12 @@ class WorldScene(Scene):
         if notice:
             self.party_message = notice
             self.party_message_timer = 2.4
+        if (self.map_id == "road" and self.get_flag("wolf_tutorial_started", False)
+                and not self.get_flag("wolf_fight_complete", False)
+                and not self.combat.enemies):
+            self.set_flag("wolf_fight_complete", True)
+            self.story.start_stage("camp_arrival")
+        self._sync_story_party()
         self.camera.follow(self.player.centre_x, self.player.centre_y, dt)
 
         if self.combat.player_defeated and not self.respawn_pending and not self.fade.busy:
@@ -513,11 +522,48 @@ class WorldScene(Scene):
             break
 
     def _sync_story_party(self) -> None:
-        joined = self._save_data.get("party", {}).get("joined", [])
+        party_data = self._save_data.get("party", {})
+        joined = party_data.get("joined", []) if isinstance(party_data, dict) else []
         if isinstance(joined, list):
             self.party.joined.update(
-                item for item in joined if isinstance(item, str) and item in self.party.characters
+                item for item in joined
+                if isinstance(item, str) and item in self.party.characters
             )
+
+        if (self.get_flag("accusation_resolved", False)
+                and not self.get_flag("exile_sequence_seen", False)
+                and not self.story.busy):
+            self.story.start_stage("exile_sequence")
+            return
+
+        if (self.get_flag("exiled", False)
+                and not self.get_flag("exile_arrived", False)
+                and not self.story.busy):
+            self.set_flag("exile_arrived", True)
+            self.party.joined.update(
+                item for item in ("fen", "mira", "ysolde", "bram")
+                if item in self.party.characters
+            )
+            party_data = self._save_data.setdefault("party", {})
+            if isinstance(party_data, dict):
+                party_data["joined"] = sorted(self.party.joined)
+            self._enter_map("road", 4, 10, "right")
+            return
+
+        if (self.get_flag("camp_arrival_seen", False)
+                and not self.get_flag("camp_scene_seen", False)
+                and not self.story.busy):
+            if self.map_id != "camp":
+                self._enter_map("camp", 5, 9, "up")
+            self.story.start_stage("camp_arc1")
+            return
+
+        if self.get_flag("emberlight_granted", False) and "emberlight" not in self.combat.spells:
+            from ..sdk.spells import load_spells
+            granted = load_spells(self.world.path, ("emberlight",))
+            self.combat.spells.update(granted)
+            if granted:
+                self.combat.cast_spell = granted["emberlight"]
 
     def _try_sleep(self) -> None:
         """Try to sleep at a bed or campfire."""
