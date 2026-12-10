@@ -16,5 +16,15 @@
     23
   ],
   "fire_x": 320,
-  "particles": "embers"
+  "particles": "embers",
+  "mid": [
+    24,
+    29,
+    39
+  ],
+  "foreground": [
+    7,
+    10,
+    16
+  ]
 }
