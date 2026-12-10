@@ -146,6 +146,18 @@ class ExileArcOneTests(unittest.TestCase):
     def test_stage_renderer_keeps_last_shot_visible_during_fade_out(self):
         app = FakeApp()
 
+        class StubFont:
+            def draw(self, canvas, text, x, y):
+                pass
+
+            def measure(self, text):
+                return (len(text) * 6, 10)
+
+        # Stage rendering uses the same font interface as the real App.
+        app.font = StubFont()
+        app.font_big = StubFont()
+        app.font_dim = StubFont()
+
         class DrawFont:
             def draw(self, canvas, text, x, y):
                 return None
