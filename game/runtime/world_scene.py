@@ -477,16 +477,15 @@ class WorldScene(Scene):
         if obj is None:
             return False
         if obj.type == "npc":
-            quest_id = str(obj.get("quest", ""))
-            if quest_id and self.start_quest(quest_id):
-                self.party_message = f"Quest started: {quest_id.replace('_', ' ').title()}."
-                self.party_message_timer = 3.0
+            self._interact_quest_object(obj)
             dialogue_id = str(obj.get("dialogue", ""))
             if dialogue_id:
                 self.story.start_dialogue(dialogue_id)
                 return self.story.busy
             return False
         if obj.type == "sign":
+            if self._interact_quest_object(obj):
+                return True
             set_flag = str(obj.get("set_flag", ""))
             if set_flag:
                 self.set_flag(set_flag, True)
@@ -511,6 +510,29 @@ class WorldScene(Scene):
             else:
                 self.party_message = "You cannot take that."
                 self.party_message_timer = 2.0
+            return True
+        return False
+
+    def _interact_quest_object(self, obj: MapObject) -> bool:
+        quest_id = str(obj.get("quest", ""))
+        if not quest_id:
+            return False
+        started = self.start_quest(quest_id)
+        set_flags = obj.get("set_flags", {})
+        if isinstance(set_flags, dict):
+            self.quest_journal.state["flags"].update(set_flags)
+        step_id = str(obj.get("quest_step", ""))
+        advanced = False
+        current = self.quest_journal.current_step(quest_id)
+        if step_id and current is not None and current.get("id") == step_id:
+            choice = obj.get("quest_choice")
+            advanced = self.complete_quest_step(
+                quest_id, choice if isinstance(choice, str) else None
+            )
+        if started or advanced:
+            title = str(self.quest_journal.definitions.get(quest_id, {}).get("title", quest_id))
+            self.party_message = f"Quest updated: {title}."
+            self.party_message_timer = 3.0
             return True
         return False
 
