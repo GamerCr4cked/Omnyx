@@ -158,6 +158,14 @@ class App:
         draw_h = CANVAS_H * self.render_scale
         self.offset = ((win_w - draw_w) // 2, (win_h - draw_h) // 2)
 
+    def window_to_canvas(self, position: tuple[int, int]) -> tuple[int, int]:
+        """Convert a window-space mouse position into the logical UI canvas."""
+        x, y = position
+        return (
+            (x - self.offset[0]) // max(1, self.render_scale),
+            (y - self.offset[1]) // max(1, self.render_scale),
+        )
+
     # -- debug -----------------------------------------------------------------
     def _draw_debug(self) -> None:
         lines = [
