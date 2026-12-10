@@ -14,6 +14,7 @@ from .input import Input
 from .loop import FixedStep
 from .palette import rgb
 from .scene import Scene
+from .ui_font import UiFont
 
 CANVAS_W, CANVAS_H = 640, 360
 WINDOW_W, WINDOW_H = 1280, 720
@@ -61,6 +62,10 @@ class App:
         self.font_big = Font(rgb("white"), 2)
         self.font_huge = Font(rgb("gold"), 4)
         self.font_dim = Font(rgb("muted"), 1)
+        self.ui_font = UiFont(rgb("bone"), 12)
+        self.ui_font_big = UiFont(rgb("white"), 16, bold=True)
+        self.ui_font_dim = UiFont(rgb("muted"), 10)
+        self.ui_font_brand = UiFont(rgb("aqua"), 22, bold=True)
         self._compute_scale()
 
         log.info(
