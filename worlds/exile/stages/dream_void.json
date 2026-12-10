@@ -16,5 +16,15 @@
     32
   ],
   "fire_x": 320,
-  "particles": "stars"
+  "particles": "stars",
+  "mid": [
+    17,
+    18,
+    43
+  ],
+  "foreground": [
+    5,
+    6,
+    22
+  ]
 }
