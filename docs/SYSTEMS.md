@@ -366,7 +366,7 @@ Scenes are data, not code:
 
 ### Transition
 
-Entering and leaving Stage mode is a camera move, not a cut. The grid camera lifts and pushes toward the conversation, the layers slide in, the HUD fades. About 700 ms each way. Leaving reverses it.
+The current Stage-mode boundary uses a 700 ms dark transition in and a 700 ms reveal back to the grid. The layered set then uses small integer camera offsets for push, pull, pan and drift cues. A later visual pass can replace the dark transition with the full grid-camera lift/push described in the target presentation. Leaving reverses it.
 
 ### Constraints
 
