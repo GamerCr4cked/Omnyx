@@ -1181,7 +1181,7 @@ class WorldScene(Scene):
                 pill = pygame.Surface((label.get_width() + 14, 16), pygame.SRCALPHA)
                 pill.fill((11, 10, 16, 175))
                 pill.blit(label, (7, 4))
-                canvas.blit(pill, (320 - pill.get_width() // 2, 317))
+                canvas.blit(pill, (320 - pill.get_width() // 2, 304))
 
     # -- debug ----------------------------------------------------------------
     def debug_lines(self) -> tuple[str, ...]:
