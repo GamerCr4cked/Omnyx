@@ -16,5 +16,15 @@
     29
   ],
   "fire_x": 470,
-  "particles": "dust"
+  "particles": "dust",
+  "mid": [
+    43,
+    35,
+    46
+  ],
+  "foreground": [
+    16,
+    13,
+    21
+  ]
 }
