@@ -50,6 +50,14 @@ PALETTE: dict[str, int] = {
     "ok": 0x6FBF73,
     "warn": 0xE0B84A,
     "bad": 0xD85050,
+    # --- Omnyx platform UI ----------------------------------------------------
+    "cyan": 0x55D6E8,
+    "aqua": 0xA4F0E6,
+    "teal": 0x1C4655,
+    "panel": 0x172435,
+    "panel_hi": 0x22364A,
+    "line": 0x38566B,
+    "muted": 0x8DA9B8,
     # --- dream palette overrides ----------------------------------------------
     "dream_ink": 0x1A0A2E,
     "dream_void": 0x2D1B4E,

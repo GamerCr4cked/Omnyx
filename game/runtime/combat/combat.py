@@ -556,24 +556,30 @@ class Combat:
         if self.player is None:
             return
         player = self.player
-        x, y = 10, 334
+        panel = pygame.Surface((270, 28), pygame.SRCALPHA)
+        panel.fill((7, 15, 24, 218))
+        pygame.draw.rect(panel, rgb("line"), panel.get_rect(), 1, border_radius=6)
+        pygame.draw.line(panel, rgb("cyan"), (7, 1), (72, 1), 1)
 
-        hp_width = int(78 * player.health.fraction)
-        pygame.draw.rect(canvas, rgb("ink"), (x, y, 80, 9))
-        pygame.draw.rect(canvas, rgb("slate"), (x, y, 80, 9), 1)
-        if hp_width > 0:
-            colour = "rose" if player.health.fraction > 0.35 else "blood"
-            pygame.draw.rect(canvas, rgb(colour), (x + 1, y + 1, hp_width, 7))
+        font.draw(panel, "HP", 8, 5)
+        hp_x, hp_y, hp_w = 30, 6, 88
+        pygame.draw.rect(panel, rgb("ink"), (hp_x, hp_y, hp_w, 7), border_radius=3)
+        hp_fill = int((hp_w - 2) * player.health.fraction)
+        if hp_fill > 0:
+            hp_colour = "rose" if player.health.fraction > 0.35 else "bad"
+            pygame.draw.rect(panel, rgb(hp_colour), (hp_x + 1, hp_y + 1, hp_fill, 5), border_radius=2)
+        font.draw(panel, f"{player.health.hp}/{player.health.maximum}", 30, 16)
 
-        mana_width = 0
-        if player.max_mana:
-            mana_width = int(56 * player.mana / player.max_mana)
-        pygame.draw.rect(canvas, rgb("ink"), (x, y + 11, 58, 5))
-        if mana_width > 0:
-            pygame.draw.rect(canvas, rgb("sea"), (x + 1, y + 12, mana_width, 3))
+        font.draw(panel, "MP", 128, 5)
+        mp_x, mp_y, mp_w = 151, 6, 55
+        pygame.draw.rect(panel, rgb("ink"), (mp_x, mp_y, mp_w, 7), border_radius=3)
+        mana_fraction = player.mana / max(1, player.max_mana)
+        mp_fill = int((mp_w - 2) * mana_fraction)
+        if mp_fill > 0:
+            pygame.draw.rect(panel, rgb("cyan"), (mp_x + 1, mp_y + 1, mp_fill, 5), border_radius=2)
+        font.draw(panel, f"{player.mana}/{player.max_mana}", 151, 16)
 
+        font.draw(panel, "J  STRIKE", 215, 5)
         if self.cast_spell is not None:
-            label = font.render(
-                f"J strike   K {self.cast_spell.name} ({self.cast_spell.mana})"
-            )
-            canvas.blit(label, (x + 84, y + 1))
+            font.draw(panel, f"K  {self.cast_spell.name[:8].upper()}", 215, 16)
+        canvas.blit(panel, (8, 326))

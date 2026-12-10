@@ -1,4 +1,4 @@
-"""Mouse-driven desktop library for launching installed games in-app."""
+"""The Omnyx desktop library: a visual game launcher, not a debug console."""
 from __future__ import annotations
 
 import pygame
@@ -6,6 +6,7 @@ import pygame
 from ..core.palette import rgb
 from ..core.scene import Scene
 from ..core.paths import WORLDS_DIR
+from ..core.ui_art import make_library_backdrop, make_world_cover
 from ..sdk.loader import World
 from ..sdk.schema import WorldError
 from ..runtime.save import SaveError, SaveStore, format_playtime
@@ -16,7 +17,8 @@ class HubScene(Scene):
 
     __slots__ = (
         "saves", "worlds", "selected", "slot", "message", "message_timer",
-        "covers", "slot_summaries", "mouse", "play_rect", "card_rects", "slot_rects",
+        "covers", "slot_summaries", "mouse", "play_rect", "card_rects",
+        "slot_rects", "backdrop", "fallback_cover",
     )
 
     def __init__(self, app, saves: SaveStore | None = None) -> None:
@@ -30,9 +32,11 @@ class HubScene(Scene):
         self.covers: dict[str, pygame.Surface] = {}
         self.slot_summaries: dict[str, list[dict | None]] = {}
         self.mouse = (-1, -1)
-        self.play_rect = pygame.Rect(500, 218, 112, 30)
-        self.card_rects = [pygame.Rect(146, 108 + i * 52, 198, 44) for i in range(3)]
-        self.slot_rects = [pygame.Rect(146 + i * 122, 278, 114, 54) for i in range(4)]
+        self.play_rect = pygame.Rect(500, 222, 112, 30)
+        self.card_rects = [pygame.Rect(144, 112 + i * 49, 190, 43) for i in range(3)]
+        self.slot_rects = [pygame.Rect(144 + i * 121, 293, 113, 44) for i in range(4)]
+        self.backdrop = make_library_backdrop()
+        self.fallback_cover = make_world_cover()
 
     def on_enter(self) -> None:
         self.worlds = []
@@ -53,7 +57,7 @@ class HubScene(Scene):
                 continue
             try:
                 image = pygame.image.load(str(world.resolve_asset(world.manifest.cover))).convert_alpha()
-                self.covers[world.manifest.id] = pygame.transform.smoothscale(image, (92, 92))
+                self.covers[world.manifest.id] = pygame.transform.scale(image, (282, 156))
             except (OSError, pygame.error, WorldError):
                 continue
 
@@ -82,10 +86,11 @@ class HubScene(Scene):
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             point = self.app.window_to_canvas(event.pos)
             self.mouse = point
-            for index, rect in enumerate(self.card_rects):
+            first = max(0, min(self.selected - 1, max(0, len(self.worlds) - 3)))
+            for row, rect in enumerate(self.card_rects):
+                index = first + row
                 if rect.collidepoint(point) and index < len(self.worlds):
-                    first = max(0, min(self.selected - 1, len(self.worlds) - 3))
-                    self.selected = min(len(self.worlds) - 1, first + index)
+                    self.selected = index
                     return
             for index, rect in enumerate(self.slot_rects):
                 if rect.collidepoint(point):
@@ -98,10 +103,7 @@ class HubScene(Scene):
 
     def _slot_summary(self, world_id: str, slot: int) -> dict | None:
         try:
-            if slot == 4:
-                data = self.saves.load(world_id, 0)
-                return {"map": data.get("map", "Unknown"), "playtime": data.get("playtime", 0)}
-            data = self.saves.load(world_id, slot)
+            data = self.saves.load(world_id, 0 if slot == 4 else slot)
             return {"map": data.get("map", "Unknown"), "playtime": data.get("playtime", 0)}
         except SaveError as exc:
             return {"corrupt": True} if "is empty" not in str(exc) else None
@@ -125,93 +127,146 @@ class HubScene(Scene):
             save_store=self.saves, save_slot=storage_slot,
         ))
 
-    def _panel(self, surface: pygame.Surface, rect: pygame.Rect, fill: str,
-               border: str = "stone", width: int = 1) -> None:
-        pygame.draw.rect(surface, rgb(fill), rect, border_radius=7)
-        pygame.draw.rect(surface, rgb(border), rect, width, border_radius=7)
+    @staticmethod
+    def _panel(surface: pygame.Surface, rect: pygame.Rect, fill: str = "panel",
+               border: str = "line", width: int = 1, radius: int = 8) -> None:
+        shadow = pygame.Rect(rect.x, rect.y + 3, rect.w, rect.h)
+        pygame.draw.rect(surface, (5, 10, 17), shadow, border_radius=radius)
+        pygame.draw.rect(surface, rgb(fill), rect, border_radius=radius)
+        pygame.draw.rect(surface, rgb(border), rect, width, border_radius=radius)
+
+    def _draw_logo(self, canvas: pygame.Surface) -> None:
+        pygame.draw.polygon(canvas, rgb("cyan"), [(20, 12), (31, 22), (20, 32), (9, 22)])
+        pygame.draw.polygon(canvas, rgb("aqua"), [(20, 16), (26, 22), (20, 28), (14, 22)])
+        pygame.draw.line(canvas, rgb("white"), (20, 16), (20, 28), 1)
+        self.app.ui_font_brand.draw(canvas, "OMNYX", 40, 13)
+        self.app.ui_font_dim.draw(canvas, "WORLDS, WITHOUT LIMITS", 130, 22)
+
+    def _draw_hero(self, canvas: pygame.Surface) -> None:
+        rect = pygame.Rect(344, 112, 282, 156)
+        world = self.current
+        if world is None:
+            self._panel(canvas, rect, "panel", "line", 1, 10)
+            return
+        cover = self.covers.get(world.manifest.id, self.fallback_cover)
+        canvas.blit(cover, rect.topleft)
+        pygame.draw.rect(canvas, (7, 14, 23), rect, 1, border_radius=9)
+
+        # Dark title-safe scrim and small editorial labels.
+        scrim = pygame.Surface((282, 156), pygame.SRCALPHA)
+        pygame.draw.rect(scrim, (7, 14, 23, 108), (0, 0, 148, 156))
+        pygame.draw.rect(scrim, (7, 14, 23, 36), (0, 0, 282, 156))
+        canvas.blit(scrim, rect.topleft)
+
+        self.app.ui_font_dim.draw(canvas, "FEATURED WORLD", 359, 124)
+        title = world.manifest.title.upper()[:19]
+        self.app.ui_font_big.draw(canvas, title, 359, 143)
+        pygame.draw.line(canvas, rgb("cyan"), (359, 164), (422, 164), 2)
+        self.app.ui_font_dim.draw(canvas, f"VERSION {world.manifest.version}"[:23], 359, 174)
+        blurb = world.manifest.blurb or "A new world is ready to explore."
+        words = blurb.split()
+        lines: list[str] = []
+        current = ""
+        for word in words:
+            candidate = (current + " " + word).strip()
+            if self.app.ui_font_dim.measure(candidate)[0] > 170 and current:
+                lines.append(current)
+                current = word
+            else:
+                current = candidate
+        if current:
+            lines.append(current)
+        for index, line in enumerate(lines[:2]):
+            self.app.ui_font_dim.draw(canvas, line, 359, 190 + index * 11)
+
+        self._panel(canvas, self.play_rect, "teal" if self.play_rect.collidepoint(self.mouse) else "panel_hi",
+                    "cyan" if self.play_rect.collidepoint(self.mouse) else "aqua", 2, 7)
+        self.app.ui_font.draw_centred(canvas, "PLAY WORLD  >", self.play_rect.centerx, self.play_rect.y + 11)
 
     def draw(self, canvas: pygame.Surface) -> None:
-        canvas.fill(rgb("void"))
-        # Header and persistent navigation rail.
-        pygame.draw.rect(canvas, rgb("ink"), (0, 0, 640, 54))
-        pygame.draw.line(canvas, rgb("sea"), (0, 53), (640, 53), 2)
-        self.app.font_big.draw(canvas, "OMNYX", 20, 14)
-        self.app.font_dim.draw(canvas, "GAME PLATFORM", 104, 21)
-        self._panel(canvas, pygame.Rect(536, 14, 88, 25), "night", "sea")
-        self.app.font_dim.draw_centred(canvas, "DESKTOP", 580, 23)
+        canvas.blit(self.backdrop, (0, 0))
 
-        pygame.draw.rect(canvas, rgb("ink"), (0, 54, 128, 306))
-        pygame.draw.line(canvas, rgb("slate"), (127, 54), (127, 360), 1)
-        self.app.font_dim.draw(canvas, "WORKSPACE", 15, 75)
-        for label, y, active in (("HOME", 98, True), ("MY LIBRARY", 132, False)):
-            rect = pygame.Rect(9, y - 5, 110, 28)
+        # Top navigation bar.
+        pygame.draw.rect(canvas, (8, 16, 27), (0, 0, 640, 52))
+        pygame.draw.line(canvas, rgb("line"), (0, 51), (640, 51), 1)
+        self._draw_logo(canvas)
+        self._panel(canvas, pygame.Rect(526, 14, 98, 24), "panel", "line", 1, 12)
+        pygame.draw.circle(canvas, rgb("ok"), (540, 26), 3)
+        self.app.ui_font_dim.draw(canvas, "OFFLINE READY", 549, 22)
+
+        # Navigation rail.
+        pygame.draw.rect(canvas, (9, 18, 29), (0, 52, 126, 308))
+        pygame.draw.line(canvas, rgb("line"), (125, 52), (125, 360), 1)
+        self.app.ui_font_dim.draw(canvas, "YOUR SPACE", 15, 72)
+        nav = (("O", "HOME", 96, True), ("L", "LIBRARY", 132, False))
+        for icon, label, y, active in nav:
+            rect = pygame.Rect(9, y - 7, 108, 30)
             if active:
-                self._panel(canvas, rect, "slate", "sea")
-            self.app.font.draw(canvas, label, 20, y + 3)
-        self.app.font_dim.draw(canvas, "LOCAL GAMES", 15, 194)
-        self.app.font_dim.draw(canvas, f"{len(self.worlds)} INSTALLED", 15, 211)
-        self.app.font_dim.draw(canvas, "SETTINGS", 20, 322)
+                self._panel(canvas, rect, "panel_hi", "teal", 1, 6)
+                pygame.draw.rect(canvas, rgb("cyan"), (9, y - 1, 3, 16), border_radius=2)
+            self.app.ui_font.draw(canvas, icon, 20, y)
+            self.app.ui_font.draw(canvas, label, 39, y)
+        self.app.ui_font_dim.draw(canvas, "INSTALLED", 15, 190)
+        self.app.ui_font_big.draw(canvas, f"{len(self.worlds):02d}", 15, 207)
+        self.app.ui_font_dim.draw(canvas, "WORLDS", 42, 211)
+        pygame.draw.line(canvas, rgb("line"), (15, 238), (110, 238), 1)
+        self.app.ui_font_dim.draw(canvas, "OMNYX ENGINE", 15, 255)
+        self.app.ui_font_dim.draw(canvas, "BUILD 0.1", 15, 270)
+        self.app.ui_font_dim.draw(canvas, "F11  FULLSCREEN", 15, 329)
 
-        self.app.font_big.draw(canvas, "YOUR LIBRARY", 146, 70)
-        self.app.font_dim.draw(canvas, "SELECT A GAME TO VIEW DETAILS", 148, 89)
+        # Main library header.
+        self.app.ui_font_big.draw(canvas, "YOUR LIBRARY", 144, 67)
+        self.app.ui_font_dim.draw(canvas, "Choose a world and continue your journey.", 146, 88)
+        self._panel(canvas, pygame.Rect(536, 66, 88, 23), "panel", "line", 1, 11)
+        self.app.ui_font_dim.draw_centred(canvas, f"{len(self.worlds)} INSTALLED", 580, 74)
 
         if not self.worlds:
-            self._panel(canvas, pygame.Rect(146, 108, 478, 154), "night", "stone")
-            self.app.font_big.draw(canvas, "YOUR LIBRARY IS EMPTY", 170, 145)
-            self.app.font_dim.draw(canvas, "Add a valid game package to the local library.", 170, 174)
+            self._panel(canvas, pygame.Rect(144, 112, 482, 156), "panel", "line", 1, 10)
+            self.app.ui_font_big.draw(canvas, "NOTHING INSTALLED YET", 165, 150)
+            self.app.ui_font_dim.draw(canvas, "Your installed worlds will appear here.", 165, 177)
         else:
-            first = max(0, min(self.selected - 1, len(self.worlds) - 3))
+            first = max(0, min(self.selected - 1, max(0, len(self.worlds) - 3)))
             for row, world in enumerate(self.worlds[first:first + 3]):
                 index = first + row
                 rect = self.card_rects[row]
                 active = index == self.selected
                 hovered = rect.collidepoint(self.mouse)
-                self._panel(canvas, rect, "slate" if active else ("night" if hovered else "ink"),
-                            "ice" if active else ("sea" if hovered else "stone"), 2 if active else 1)
-                self.app.font.draw(canvas, world.manifest.title[:23], rect.x + 11, rect.y + 9)
-                self.app.font_dim.draw(canvas, f"VERSION {world.manifest.version}"[:27], rect.x + 11, rect.y + 25)
+                fill = "panel_hi" if active else ("panel" if hovered else "night")
+                border = "cyan" if active else ("teal" if hovered else "line")
+                self._panel(canvas, rect, fill, border, 2 if active else 1, 7)
+                pygame.draw.rect(canvas, rgb("cyan" if active else "stone"),
+                                 (rect.x + 8, rect.y + 9, 3, 25), border_radius=2)
+                pygame.draw.rect(canvas, rgb("teal"), (rect.x + 19, rect.y + 10, 24, 24), border_radius=5)
+                pygame.draw.circle(canvas, rgb("aqua" if active else "mist"), (rect.x + 31, rect.y + 22), 7, 1)
+                pygame.draw.circle(canvas, rgb("gold"), (rect.x + 31, rect.y + 22), 2)
+                self.app.ui_font.draw(canvas, world.manifest.title[:19], rect.x + 51, rect.y + 9)
+                self.app.ui_font_dim.draw(canvas, f"INSTALLED  •  V{world.manifest.version}"[:23], rect.x + 51, rect.y + 25)
 
-            # Selected game details.
-            world = self.current
-            if world:
-                detail = pygame.Rect(358, 108, 266, 154)
-                self._panel(canvas, detail, "night", "stone")
-                cover = self.covers.get(world.manifest.id)
-                if cover:
-                    canvas.blit(cover, (372, 120))
-                else:
-                    self._panel(canvas, pygame.Rect(372, 120, 92, 92), "sea", "ice")
-                    pygame.draw.circle(canvas, rgb("ice"), (418, 166), 22, 2)
-                    pygame.draw.circle(canvas, rgb("gold"), (418, 166), 9, 2)
-                self.app.font_big.draw(canvas, world.manifest.title[:21], 476, 126)
-                self.app.font_dim.draw(canvas, f"V{world.manifest.version}"[:16], 478, 149)
-                self.app.font_dim.draw(canvas, f"BY {world.manifest.author or 'UNKNOWN'}"[:22], 478, 166)
-                self.app.font_dim.draw(canvas, world.manifest.runtime.upper()[:22], 478, 183)
-                blurb = world.manifest.blurb or "Ready to launch in Omnyx."
-                self.app.font_dim.draw(canvas, blurb[:23], 476, 202)
-                self._panel(canvas, self.play_rect, "sea" if self.play_rect.collidepoint(self.mouse) else "slate",
-                            "ice", 2)
-                self.app.font.draw_centred(canvas, "PLAY  >", self.play_rect.centerx, self.play_rect.y + 11)
+            self._draw_hero(canvas)
 
-            self.app.font_big.draw(canvas, "SAVE DATA", 146, 266)
+            # Save slots as compact, readable cards.
+            self.app.ui_font_big.draw(canvas, "SAVE DATA", 144, 275)
             for index, rect in enumerate(self.slot_rects):
                 slot = index + 1
                 active = self.slot == slot
-                self._panel(canvas, rect, "slate" if active else "night",
-                            "ice" if active else "stone", 2 if active else 1)
+                hovered = rect.collidepoint(self.mouse)
+                self._panel(canvas, rect, "panel_hi" if active else "panel",
+                            "cyan" if active else ("teal" if hovered else "line"),
+                            2 if active else 1, 6)
                 label = "AUTOSAVE" if slot == 4 else f"SLOT {slot}"
-                self.app.font.draw(canvas, label, rect.x + 8, rect.y + 7)
+                self.app.ui_font.draw(canvas, label, rect.x + 8, rect.y + 6)
                 info = self.slot_summaries.get(self.current.manifest.id, [None] * 4)[index]
                 if info is None:
-                    self.app.font_dim.draw(canvas, "EMPTY", rect.x + 8, rect.y + 27)
+                    self.app.ui_font_dim.draw(canvas, "NEW JOURNEY", rect.x + 8, rect.y + 23)
                 elif info.get("corrupt"):
-                    self.app.font_dim.draw(canvas, "UNREADABLE", rect.x + 8, rect.y + 27)
+                    self.app.ui_font_dim.draw(canvas, "SAVE ISSUE", rect.x + 8, rect.y + 23)
                 else:
-                    self.app.font_dim.draw(canvas, str(info.get("map", "UNKNOWN"))[:14], rect.x + 8, rect.y + 24)
-                    self.app.font_dim.draw(canvas, format_playtime(info.get("playtime", 0)), rect.x + 8, rect.y + 39)
+                    self.app.ui_font_dim.draw(canvas, str(info.get("map", "UNKNOWN"))[:13], rect.x + 8, rect.y + 22)
+                    self.app.ui_font_dim.draw(canvas, format_playtime(info.get("playtime", 0)), rect.x + 8, rect.y + 33)
 
+        # Footer / toast.
+        pygame.draw.line(canvas, rgb("line"), (144, 345), (626, 345), 1)
         if self.message_timer > 0:
-            self._panel(canvas, pygame.Rect(146, 338, 478, 18), "night", "bad")
-            self.app.font_dim.draw(canvas, self.message[:78], 154, 343)
+            self.app.ui_font_dim.draw(canvas, self.message[:74], 146, 347)
         else:
-            self.app.font_dim.draw(canvas, "CLICK A GAME  •  CHOOSE A SAVE  •  PLAY", 146, 343)
+            self.app.ui_font_dim.draw(canvas, "F11 FULLSCREEN     ESC QUIT     CLICK A WORLD TO SELECT", 146, 347)

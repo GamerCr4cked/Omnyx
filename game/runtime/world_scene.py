@@ -1014,13 +1014,33 @@ class WorldScene(Scene):
 
     def _draw_pause(self, canvas: pygame.Surface) -> None:
         shade = pygame.Surface((640, 360), pygame.SRCALPHA)
-        shade.fill((5, 5, 12, 205))
+        shade.fill((3, 8, 15, 205))
         canvas.blit(shade, (0, 0))
-        panel = pygame.Rect(150, 38, 340, 284)
-        pygame.draw.rect(canvas, rgb("night"), panel)
-        pygame.draw.rect(canvas, rgb("gold"), panel, 2)
+
+        panel = pygame.Rect(112, 32, 416, 296)
+        pygame.draw.rect(canvas, rgb("ink"), panel, border_radius=12)
+        pygame.draw.rect(canvas, rgb("line"), panel, 1, border_radius=12)
+        pygame.draw.line(canvas, rgb("cyan"), (128, 33), (216, 33), 2)
+        self.app.font_big.draw(canvas, "PAUSED", 132, 48)
+        self.app.font_dim.draw(canvas, "OMNYX  /  WORLD MENU", 132, 68)
+        pygame.draw.line(canvas, rgb("line"), (128, 87), (512, 87), 1)
+        pygame.draw.line(canvas, rgb("line"), (286, 96), (286, 304), 1)
+
+        entries = ("RESUME", "SAVE + WORLD HUB", "JOURNAL", "PARTY", "ITEMS", "MAP", "OPTIONS", "SAVE + QUIT")
+        for index, label in enumerate(entries):
+            y = 99 + index * 25
+            rect = pygame.Rect(128, y - 4, 145, 21)
+            if index == self._pause_index and not self._pause_page:
+                pygame.draw.rect(canvas, rgb("panel_hi"), rect, border_radius=5)
+                pygame.draw.rect(canvas, rgb("cyan"), (128, y - 1, 3, 14), border_radius=2)
+                colour = "aqua"
+            else:
+                colour = "bone"
+            self.app.font.draw(canvas, label, 139, y + 2)
+
         if self._pause_page:
-            self.app.font_big.draw_centred(canvas, self._pause_page, 320, 55)
+            self.app.font_big.draw(canvas, self._pause_page, 307, 101)
+            pygame.draw.line(canvas, rgb("cyan"), (307, 123), (365, 123), 2)
             lines: list[str] = []
             if self._pause_page == "JOURNAL":
                 quests = self.quest_journal.state["quests"]
@@ -1039,31 +1059,35 @@ class WorldScene(Scene):
                          for key, m in self.party.moods.items()]
                 lines.insert(0, "JOINED: " + (", ".join(sorted(self.party.joined)) or "NONE"))
             elif self._pause_page == "ITEMS":
-                items = self.quest_journal.state["items"]
-                for item_id, count in items.items():
+                for item_id, count in self.quest_journal.state["items"].items():
                     definition = self.item_defs.get(item_id)
-                    name = definition.name if definition else item_id
-                    lines.append(f"{name}: {count}")
+                    lines.append(f"{definition.name if definition else item_id}: {count}")
                 if not lines:
                     lines = ["Your inventory is empty."]
             elif self._pause_page == "MAP":
                 lines = ["CURRENT: " + self.map_id] + ["VISITED: " + name for name in sorted(self._visited_maps)]
             elif self._pause_page == "OPTIONS":
-                lines = ["WASD / ARROWS  MOVE", "J / Z  ATTACK", "K / X  CAST", "E  INTERACT / DREAM", "Q  PARTY HOLD", "F3  DEBUG OVERLAY", "DISPLAY OPTIONS ARRIVE IN M12"]
+                lines = [
+                    "WASD / ARROWS  MOVE", "J / Z  ATTACK", "K / X  CAST",
+                    "E  INTERACT / DREAM", "Q  PARTY HOLD",
+                    "F11  FULLSCREEN", "ALT + ENTER  FULLSCREEN",
+                ]
             if not lines:
                 lines = ["Nothing recorded yet."]
-            for index, line in enumerate(lines[:14]):
-                self.app.font_dim.draw(canvas, line[:54], 174, 91 + index * 14)
-            self.app.font_dim.draw_centred(canvas, "ENTER / BACKSPACE / ESC TO RETURN", 320, 294)
-            return
-        self.app.font_big.draw_centred(canvas, "PAUSED", 320, 55)
-        entries = ("RESUME", "SAVE + WORLD HUB", "JOURNAL", "PARTY", "ITEMS", "MAP", "OPTIONS", "SAVE + QUIT")
-        for index, label in enumerate(entries):
-            y = 88 + index * 25
-            colour = "gold" if index == self._pause_index else "bone"
-            font = self.app.font if index != self._pause_index else self.app.font_big
-            font.draw_centred(canvas, ("> " if index == self._pause_index else "") + label, 320, y)
-        self.app.font_dim.draw_centred(canvas, "UP/DOWN SELECT   ENTER CONFIRM   ESC RESUME", 320, 294)
+            for index, line in enumerate(lines[:11]):
+                self.app.font_dim.draw(canvas, line[:35], 307, 139 + index * 14)
+        else:
+            self.app.font_big.draw(canvas, "JOURNEY PAUSED", 307, 108)
+            self.app.font_dim.draw(canvas, "Your progress is safe.", 307, 132)
+            self.app.font_dim.draw(canvas, "Choose an option to", 307, 151)
+            self.app.font_dim.draw(canvas, "continue your journey.", 307, 163)
+            pygame.draw.circle(canvas, rgb("teal"), (411, 229), 39)
+            pygame.draw.circle(canvas, rgb("cyan"), (411, 229), 31, 1)
+            pygame.draw.polygon(canvas, rgb("aqua"), [(411, 205), (431, 229), (411, 253), (391, 229)], 2)
+            pygame.draw.circle(canvas, rgb("gold"), (411, 229), 5)
+
+        pygame.draw.line(canvas, rgb("line"), (128, 304), (512, 304), 1)
+        self.app.font_dim.draw(canvas, "UP / DOWN SELECT     ENTER CONFIRM     ESC BACK", 132, 311)
 
     def _draw_mood_panel(self, canvas: pygame.Surface) -> None:
         companion = self.party.near
@@ -1071,26 +1095,24 @@ class WorldScene(Scene):
             return
 
         panel = pygame.Surface((MOOD_PANEL_W, MOOD_PANEL_H), pygame.SRCALPHA)
-        panel.fill((11, 10, 16, 178))
-        pygame.draw.rect(panel, rgb("slate"), panel.get_rect(), 1)
-        name = self.app.font_dim.render(companion.definition.name.upper())
-        panel.blit(name, (8, 4))
+        panel.fill((7, 15, 24, 220))
+        pygame.draw.rect(panel, rgb("line"), panel.get_rect(), 1, border_radius=7)
+        pygame.draw.line(panel, rgb("cyan"), (7, 1), (53, 1), 1)
+        panel.blit(self.app.font_dim.render(companion.definition.name.upper()), (8, 4))
 
         y = 17
         for key, label, colour, threshold in MOOD_ROWS:
             panel.blit(self.app.font_dim.render(label), (8, y))
-            bar_x = 58
-            bar_w = MOOD_PANEL_W - bar_x - 22
-            pygame.draw.rect(panel, rgb("ink"), (bar_x, y + 2, bar_w, 6))
+            bar_x, bar_w = 58, MOOD_PANEL_W - 83
+            pygame.draw.rect(panel, rgb("ink"), (bar_x, y + 2, bar_w, 6), border_radius=3)
             value = companion.mood(key)
             if value > 0:
-                fill = max(2, bar_w * value // 10)
-                pygame.draw.rect(panel, rgb(colour), (bar_x, y + 2, fill, 6))
+                fill_w = max(2, (bar_w - 2) * value // 10)
+                pygame.draw.rect(panel, rgb(colour), (bar_x + 1, y + 3, fill_w, 4), border_radius=2)
             if threshold is not None:
                 tick = bar_x + bar_w * threshold // 10
-                pygame.draw.line(panel, rgb("bone"), (tick, y + 1), (tick, y + 8))
-            number = self.app.font_dim.render(str(value))
-            panel.blit(number, (MOOD_PANEL_W - 17, y))
+                pygame.draw.line(panel, rgb("white"), (tick, y + 1), (tick, y + 8))
+            panel.blit(self.app.font_dim.render(str(value)), (MOOD_PANEL_W - 17, y))
             y += 12
 
         canvas.blit(panel, (8, 8))
@@ -1111,11 +1133,12 @@ class WorldScene(Scene):
         definition = self.quest_journal.definitions.get(quest_id, {})
         title = str(definition.get("title", quest_id)).upper()
         text = str(step.get("text", step.get("id", "")))
-        panel = pygame.Surface((300, 34), pygame.SRCALPHA)
-        panel.fill((11, 10, 16, 185))
-        pygame.draw.line(panel, rgb("gold"), (0, 0), (300, 0), 1)
-        self.app.font_dim.draw(panel, title[:40], 7, 4)
-        self.app.font.draw(panel, text[:48], 7, 17)
+        panel = pygame.Surface((310, 38), pygame.SRCALPHA)
+        panel.fill((7, 15, 24, 218))
+        pygame.draw.rect(panel, rgb("line"), panel.get_rect(), 1, border_radius=6)
+        pygame.draw.line(panel, rgb("gold"), (7, 1), (64, 1), 1)
+        self.app.font_dim.draw(panel, title[:42], 8, 5)
+        self.app.font.draw(panel, text[:48], 8, 20)
         canvas.blit(panel, (8, 76))
 
     def _draw_location(self, canvas: pygame.Surface) -> None:
@@ -1150,7 +1173,7 @@ class WorldScene(Scene):
             if self.party_message_timer < 0.5:
                 alpha = int(255 * self.party_message_timer / 0.5)
             pill.set_alpha(alpha)
-            canvas.blit(pill, (320 - pill.get_width() // 2, 317))
+            canvas.blit(pill, (320 - pill.get_width() // 2, 304))
         elif self.player is not None:
             prompt = self.party.interaction_label(self.player)
             if prompt:
@@ -1158,7 +1181,7 @@ class WorldScene(Scene):
                 pill = pygame.Surface((label.get_width() + 14, 16), pygame.SRCALPHA)
                 pill.fill((11, 10, 16, 175))
                 pill.blit(label, (7, 4))
-                canvas.blit(pill, (320 - pill.get_width() // 2, 317))
+                canvas.blit(pill, (320 - pill.get_width() // 2, 304))
 
     # -- debug ----------------------------------------------------------------
     def debug_lines(self) -> tuple[str, ...]:
