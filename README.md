@@ -20,7 +20,7 @@ A single-player platform for playing **story worlds** — one `.exe`, a library 
 | Engine | Python 3.12 + pygame-ce |
 | Target | Windows `.exe`, single-player, offline |
 | First world | **Exile** — 9 arcs, 12–20 hours |
-| Resolution | 640×360 internal, ×2 → 1280×720 window |
+| Resolution | 640×360 logical canvas, aspect-correct fit to window or fullscreen display |
 | Tile size | 32 px, grid-locked keyboard movement |
 | Network | none — fully offline until Exile is complete |
 
@@ -88,7 +88,7 @@ python tools\make_test_world.py
 python main.py
 ```
 
-The app opens the offline world hub. Choose a world with W/S, a manual slot with A/D (slot 4 is the autosave), then press Enter. Press Esc in-game for the pause menu.
+The app opens the offline world hub. Choose a world with W/S, a manual slot with A/D (slot 4 is the autosave), then press Enter. Press F11 or Alt+Enter to toggle fullscreen; the 16:9 canvas scales to the display without stretching. Press Esc in-game for the pause menu.
 
 Walk out of the cottage and around the village. Arrows or WASD; no mouse. `E` talks to a companion, asks them to join, or asks them to stay; `Q` holds the party in place; `J` strikes with the staff; `K` casts Emberlight. The village has wolves, a wisp, a brambleling and a boss in the north grove.
 
@@ -112,6 +112,7 @@ Development flags:
 | `--map MAP` | start on a specific map |
 | `--at X,Y` | start on a specific tile (with `--map`) |
 | `--debug` | start with the F3 overlay visible |
+| `F11` / `Alt+Enter` | toggle fullscreen while preserving the 16:9 canvas |
 | `--selftest FRAMES` | run headless for N frames and exit |
 | `--screenshot PATH` | write the final frame (with `--selftest`) |
 
