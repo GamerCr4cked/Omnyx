@@ -1,0 +1,31 @@
+{
+  "id": "exile",
+  "title": "Exile",
+  "version": "0.1.0",
+  "runtime": "grid2d",
+  "author": "GamerCr4cked",
+  "engine": ">=0.1.0",
+  "blurb": "A village mage is accused of a curse he did not cast. The road out of Hollowbrook is only the beginning.",
+  "cover": "",
+  "start_map": "ren_house",
+  "start_x": 5,
+  "start_y": 4,
+  "start_facing": "down",
+  "entry_story": "arc1",
+  "entry_stage": "opening_dream",
+  "characters": [
+    "fen",
+    "mira",
+    "ysolde",
+    "bram",
+    "osric",
+    "marra",
+    "shopkeeper"
+  ],
+  "playable": "ren",
+  "party_start": [],
+  "spells_start": [],
+  "asset_pack": "default",
+  "player_sprite": "ren.png",
+  "player_name": "Ren"
+}

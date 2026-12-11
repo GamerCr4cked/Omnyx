@@ -2922,7 +2922,16 @@
       "x": 13,
       "y": 10,
       "enemy": "wolf",
-      "facing": "left"
+      "facing": "left",
+      "on_defeat": {
+        "set": {
+          "wolf_fight_complete": true
+        },
+        "grant_spells": [
+          "emberlight"
+        ],
+        "message": "The wolf falls. Something warm settles in your hands."
+      }
     },
     {
       "type": "bramble",

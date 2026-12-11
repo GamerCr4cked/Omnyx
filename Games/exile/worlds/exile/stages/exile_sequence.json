@@ -1,0 +1,63 @@
+{
+  "id": "exile_sequence",
+  "title": "The Road Out",
+  "mode": "stage",
+  "set": "road_dusk",
+  "cast": {
+    "fen": "front",
+    "mira": "mid",
+    "ysolde": "mid",
+    "bram": "back",
+    "ren": "front"
+  },
+  "shots": [
+    {
+      "speaker": "osric",
+      "focus": "bram",
+      "camera": "hold",
+      "text": "By the council's order, Ren leaves Hollowbrook. Anyone who follows leaves with him."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "push_in",
+      "text": "Then I leave. I know what I saw, and I know Ren."
+    },
+    {
+      "speaker": "fen",
+      "focus": "fen",
+      "camera": "pan_left",
+      "text": "I was already going. You are not walking out alone."
+    },
+    {
+      "speaker": "ysolde",
+      "focus": "ysolde",
+      "camera": "hold",
+      "text": "I brought supplies. Do not mistake that for trust."
+    },
+    {
+      "speaker": "bram",
+      "focus": "bram",
+      "camera": "pull_out",
+      "text": "I am coming because none of you should be left unwatched."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "The gate closes behind them. The road does not offer an answer."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "exiled": true,
+      "exile_sequence_seen": true
+    },
+    "party_join": [
+      "fen",
+      "mira",
+      "ysolde",
+      "bram"
+    ]
+  }
+}

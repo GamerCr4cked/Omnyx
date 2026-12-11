@@ -1,0 +1,105 @@
+{
+  "id": "arc1",
+  "title": "Arc I — Exile",
+  "beats": [
+    {
+      "id": "dream",
+      "title": "A Dream That Was Not Private",
+      "objective": "Wake from the dream and find your bearings.",
+      "complete_if": {
+        "flags": {
+          "intro_seen": true
+        }
+      }
+    },
+    {
+      "id": "search_house",
+      "title": "The House Remembers",
+      "objective": "Search the house: the notebook, the workbench, the window.",
+      "complete_if": {
+        "flags": {
+          "examined_notes": true,
+          "examined_workbench": true,
+          "examined_window": true
+        }
+      }
+    },
+    {
+      "id": "sealed_door",
+      "title": "The Sealed Door",
+      "objective": "Sleep. In the dream, open the door that has no handle.",
+      "complete_if": {
+        "flags": {
+          "dream_action_completed": true
+        }
+      }
+    },
+    {
+      "id": "accusation",
+      "title": "The Council",
+      "objective": "Answer the council at Hollowbrook Hall.",
+      "complete_if": {
+        "flags": {
+          "accusation_resolved": true
+        }
+      }
+    },
+    {
+      "id": "road_out",
+      "title": "The Road Out",
+      "objective": "Leave Hollowbrook by the north gate.",
+      "complete_if": {
+        "flags": {
+          "exiled": true
+        }
+      }
+    },
+    {
+      "id": "wolf",
+      "title": "The North Road",
+      "objective": "Survive the wolf on the north road.",
+      "complete_if": {
+        "flags": {
+          "wolf_fight_complete": true
+        }
+      }
+    },
+    {
+      "id": "bramble",
+      "title": "Emberlight",
+      "objective": "Burn through the bramble with Emberlight.",
+      "complete_if": {
+        "opened": {
+          "map": "road",
+          "object": "road_bramble"
+        }
+      }
+    },
+    {
+      "id": "camp",
+      "title": "A Place to Stop",
+      "objective": "Follow the road to the clearing.",
+      "complete_if": {
+        "flags": {
+          "camp_arrival_seen": true
+        }
+      }
+    },
+    {
+      "id": "first_night",
+      "title": "First Night",
+      "objective": "Rest at the campfire.",
+      "complete_if": {
+        "flags": {
+          "camp_scene_seen": true
+        }
+      },
+      "on_complete": {
+        "set": {
+          "arc1_complete": true,
+          "arc": 2
+        }
+      }
+    }
+  ]
+}
