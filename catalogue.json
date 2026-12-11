@@ -1,0 +1,11 @@
+{
+  "games": [
+    {
+      "id": "exile",
+      "title": "Exile",
+      "description": "A village mage is accused of a curse he did not cast.",
+      "feed": "https://raw.githubusercontent.com/GamerCr4cked/Omnyx/main/Games/exile/latest.json",
+      "source": "res://Games/exile"
+    }
+  ]
+}

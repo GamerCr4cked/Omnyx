@@ -118,7 +118,7 @@ func _draw() -> void:
 		hint += "   K  " + spell_name
 	else:
 		hint += "   K CAST"
-	hint += "   Q WAKE"
+	hint += "   Q WAKE   ESC OMNYX"
 	draw_string(
 		font,
 		Vector2(10, size.y - 6),

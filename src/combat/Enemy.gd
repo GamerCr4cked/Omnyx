@@ -32,7 +32,7 @@ var _walk_parity := 0
 var _anim_timer := 0.0
 
 
-func setup(definition_data: Dictionary, map_object: Dictionary, sheet_path: String, meta: Dictionary) -> void:
+func setup(definition_data: Dictionary, map_object: Dictionary, sheet_path: String, meta: Dictionary, texture: Texture2D = null) -> void:
 	definition = definition_data
 	source_object = map_object
 	tx = int(map_object.get("x", 0))
@@ -49,8 +49,10 @@ func setup(definition_data: Dictionary, map_object: Dictionary, sheet_path: Stri
 	_sprite.name = "Sprite"
 	_sprite.centered = false
 	_sprite.show_behind_parent = true
-	if sheet_path != "":
-		_sprite.texture = load(sheet_path)
+	if texture != null:
+		_sprite.texture = texture
+	elif sheet_path != "":
+		_sprite.texture = OmnyxAssets.texture(sheet_path)
 	_sprite.hframes = maxi(1, int(meta.get("columns", 3)))
 	_sprite.vframes = maxi(1, int(meta.get("rows", 4)))
 	var raw_directions: Array = meta.get("directions", [])

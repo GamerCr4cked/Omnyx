@@ -36,6 +36,10 @@ _*.log
 export/
 *.translation
 
+# Game packages ship raw (downloaded zips have no import metadata)
+Games/**/*.import
+Games/**/*.uid
+
 
 # Godot editor screenshots
 _*.png.import

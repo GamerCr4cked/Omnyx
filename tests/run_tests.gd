@@ -17,9 +17,11 @@ const CombatScript := preload("res://src/combat/Combat.gd")
 const EnemyScript := preload("res://src/combat/Enemy.gd")
 const PlayerScript := preload("res://src/world/GridPlayer.gd")
 const CompanionScript := preload("res://src/world/TrailCompanion.gd")
+const StoryScript := preload("res://src/story/StoryDirector.gd")
+const DialogueScript := preload("res://src/story/DialogueSession.gd")
 
-const WORLDS_ROOT := "res://worlds"
-const WORLD_MANIFEST := "res://worlds/exile/world.json"
+const WORLDS_ROOT := "res://Games/exile/worlds"
+const WORLD_MANIFEST := "res://Games/exile/worlds/exile/world.json"
 
 var checks := 0
 var failures := 0
@@ -47,6 +49,9 @@ func _init() -> void:
 	_test_enemy_attack_cycle()
 	_test_player_and_companion_combat()
 	_test_enemy_defeat_is_idempotent()
+	_test_story_director()
+	_test_dialogue_session()
+	_test_arc1_content_wiring()
 	print("")
 	if failures == 0:
 		print("OK  %d checks passed" % checks)
@@ -516,6 +521,106 @@ func _test_enemy_defeat_is_idempotent() -> void:
 	combat.free()
 	player.free()
 	companion.free()
+
+
+func _test_story_director() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var flags: Dictionary = {}
+	var opened: Dictionary = {}
+	var story: OmnyxStoryDirector = StoryScript.new()
+	_expect(story.setup(world, {"flags": flags, "opened": opened}), "arc1 story loads")
+	_expect(story.total_beats() == 9, "arc1 has nine beats")
+	_expect(str(story.current_beat().get("id", "")) == "dream", "arc1 starts at the dream")
+
+	flags["intro_seen"] = true
+	_expect(story.advance_if_complete(), "intro flag advances the story")
+	_expect(story.index == 1, "story reaches the house beat")
+
+	flags["examined_notes"] = true
+	flags["examined_workbench"] = true
+	flags["examined_window"] = true
+	story.advance_if_complete()
+	_expect(story.index == 2, "house flags advance the story")
+
+	flags["dream_action_completed"] = true
+	story.advance_if_complete()
+	_expect(story.index == 3, "dream action advances the story")
+
+	flags["accusation_resolved"] = true
+	story.advance_if_complete()
+	_expect(story.index == 4, "accusation flag advances the story")
+
+	flags["exiled"] = true
+	story.advance_if_complete()
+	_expect(story.index == 5, "exile flag advances the story")
+
+	flags["wolf_fight_complete"] = true
+	story.advance_if_complete()
+	_expect(story.index == 6, "wolf flag advances the story")
+
+	opened["road"] = ["road_bramble"]
+	story.advance_if_complete()
+	_expect(story.index == 7, "opened bramble advances the story")
+
+	flags["camp_arrival_seen"] = true
+	story.advance_if_complete()
+	_expect(story.index == 8, "camp arrival advances the story")
+
+	flags["camp_scene_seen"] = true
+	story.advance_if_complete()
+	_expect(story.done, "arc1 completes at the first night")
+	story.free()
+
+
+func _test_dialogue_session() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var data := world.load_dialogue("accusation")
+	_expect(not data.is_empty(), "accusation dialogue loads")
+	var flags: Dictionary = {}
+	var session: OmnyxDialogueSession = DialogueScript.new()
+	_expect(session.setup(data, flags, "Ren", []), "accusation dialogue starts")
+	_expect(str(session.current.get("speaker", "")) == "narrator", "dialogue starts on narration")
+
+	for _step in range(5):
+		session.advance()
+	_expect(str(session.current.get("speaker", "")) == "ren", "dialogue reaches the player line")
+	var choices: Array = session.current.get("choices", [])
+	_expect(choices.size() == 2, "accusation offers two answers")
+
+	session.advance(0)
+	_expect(flags.get("accusation_response", "") == "deny", "choice records its response flag")
+	_expect(bool(flags.get("accusation_resolved", false)), "branch sets the resolution flag")
+	_expect(str(session.current.get("speaker", "")) == "osric", "choice jumps to the matching branch")
+
+	session.advance()
+	_expect(not session.finished, "branch rejoins the closing line")
+	session.advance()
+	_expect(session.finished, "dialogue ends after the closing line")
+
+
+func _test_arc1_content_wiring() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var dream: OmnyxMap = world.load_map("ren_house_dream")
+	_expect(dream != null, "dream map loads for anchor wiring")
+	if dream != null:
+		var anchor: Variant = dream.anchor_at(14, 6)
+		_expect(anchor != null, "sealed-door anchor is placed")
+		if anchor != null:
+			var set_values: Dictionary = anchor.get("set", {})
+			_expect(bool(set_values.get("dream_action_completed", false)), "anchor sets the dream action flag")
+
+	var hall: OmnyxMap = world.load_map("town_hall")
+	_expect(hall != null, "town hall loads")
+	if hall != null:
+		var fen: Variant = hall.object_by_id("fen_hall")
+		_expect(fen != null, "Fen is present in the hall")
+		if fen != null:
+			_expect(str(fen.get("type", "")) == "npc", "hall Fen is a talkable NPC")
+			_expect(str(fen.get("dialogue", "")) == "fen_hall", "hall Fen points at a dialogue file")
+
+	var accusation := world.load_dialogue("accusation")
+	var on_complete: Dictionary = accusation.get("on_complete", {})
+	_expect(str(on_complete.get("stage", "")) == "exile_sequence", "accusation starts the exile sequence")
 
 
 func _remove_tree(path: String) -> void:
