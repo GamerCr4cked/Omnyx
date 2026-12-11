@@ -4,10 +4,12 @@ extends RefCounted
 ## World-agnostic access to a world folder: manifest, maps and art.
 ##
 ## A world is any directory containing world.json. Nothing in this class knows
-## about Exile, Ren or any story id; callers supply the manifest path.
+## about any particular game, character or story id; callers supply either a
+## manifest path or an OmnyxPackage for downloaded games.
 
 var root_dir: String = ""
 var manifest: Dictionary = {}
+var _package: OmnyxPackage = null
 
 var _maps: Dictionary = {}
 
@@ -19,7 +21,19 @@ static func open(manifest_path: String) -> OmnyxWorld:
 	return world
 
 
+static func open_from_package(pkg: OmnyxPackage, world_id: String) -> OmnyxWorld:
+	var world := OmnyxWorld.new()
+	world._package = pkg
+	world.root_dir = pkg.world_path(world_id)
+	var manifest_path := world.root_dir.path_join("world.json")
+	world.manifest = world.read_json(manifest_path)
+	return world
+
+
 func read_json(path: String) -> Dictionary:
+	if _package != null and path.begins_with(_package.root_dir):
+		var relative := path.substr(_package.root_dir.length() + 1)
+		return _package.load_json(relative)
 	if not FileAccess.file_exists(path):
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -61,6 +75,7 @@ func dream_map_id(map_id: String) -> String:
 
 
 ## Resolve an art file from the world first, then the shared packs.
+## Returns a path that can be passed to load_texture() for runtime loading.
 func resolve_asset(name: String) -> String:
 	if name == "":
 		return ""
@@ -68,14 +83,25 @@ func resolve_asset(name: String) -> String:
 	var candidates := [
 		root_dir.path_join(name),
 		root_dir.path_join("assets").path_join(name),
+	]
+	if _package != null:
+		candidates.append(_package.asset_path(file_name))
+	candidates.append_array([
 		"res://assets/%s_atlas/%s" % [str(manifest.get("asset_pack", "default")), file_name],
 		"res://assets/%s/%s" % [str(manifest.get("asset_pack", "default")), file_name],
 		"res://assets/default_atlas/%s" % file_name,
-	]
+	])
 	for candidate in candidates:
 		if _exists(candidate):
 			return candidate
 	return ""
+
+
+## Load a texture via the shared asset loader; works for user:// packages too.
+func load_texture(asset_path: String) -> Texture2D:
+	if asset_path == "":
+		return null
+	return OmnyxAssets.texture(asset_path)
 
 
 func _exists(path: String) -> bool:

@@ -46,6 +46,9 @@ jobs:
       - name: Run spec tests
         run: godot --headless --path . --script res://tests/run_tests.gd
 
+      - name: Run install, launch, update, reset flow
+        run: godot --headless --path . --script res://tests/platform_flow.gd
+
       - name: Boot the main scene headlessly
         run: |
           set -euo pipefail

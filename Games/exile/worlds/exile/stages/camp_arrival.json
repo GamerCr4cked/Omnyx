@@ -1,0 +1,44 @@
+{
+  "id": "camp_arrival",
+  "title": "A Place to Stop",
+  "mode": "stage",
+  "set": "camp_night",
+  "cast": {
+    "fen": "front",
+    "mira": "mid",
+    "ysolde": "mid",
+    "bram": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "fen",
+      "camera": "hold",
+      "text": "The road bends away from the village. The first safe clearing is barely wide enough for five bedrolls."
+    },
+    {
+      "speaker": "bram",
+      "focus": "bram",
+      "camera": "push_in",
+      "text": "We stop here. No fire until the perimeter is checked."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "pan_right",
+      "text": "There is a fire ring already. Someone used this place before us."
+    },
+    {
+      "speaker": "fen",
+      "focus": "fen",
+      "camera": "hold",
+      "text": "Then we are not the first to need somewhere to breathe."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "camp_arrival_seen": true,
+      "emberlight_granted": true
+    }
+  }
+}

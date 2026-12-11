@@ -1,0 +1,124 @@
+name: Package Exile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Games/exile/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package-exile
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Build and publish exile-<version>.zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read game version and notes
+        id: game
+        run: |
+          set -euo pipefail
+          python3 - "$GITHUB_OUTPUT" "$RUNNER_TEMP/exile-notes.txt" <<'PY'
+          import json, sys
+          data = json.load(open("Games/exile/game.json", encoding="utf-8"))
+          version = str(data["version"])
+          notes = str(data.get("release_notes", "Exile release v" + version))
+          with open(sys.argv[1], "a", encoding="utf-8") as out:
+              out.write("version=" + version + "\n")
+          with open(sys.argv[2], "w", encoding="utf-8") as out:
+              out.write(notes + "\n")
+          PY
+
+      - name: Skip if this version is already published
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "exile-v${{ steps.game.outputs.version }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "exile v${{ steps.game.outputs.version }} is already published; nothing to do."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build package zip
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.game.outputs.version }}"
+          ZIP="$RUNNER_TEMP/exile-${VERSION}.zip"
+          cd Games/exile
+          zip -r -X "$ZIP" . \
+            -x '*.import' '*.uid' 'latest.json' '.gitkeep'
+          cd -
+          sha256sum "$ZIP" | awk '{print $1}' > "$RUNNER_TEMP/exile.sha256"
+          stat -c%s "$ZIP" > "$RUNNER_TEMP/exile.size"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "SHA256=$(cat "$RUNNER_TEMP/exile.sha256")" >> "$GITHUB_ENV"
+          echo "SIZE=$(cat "$RUNNER_TEMP/exile.size")" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "exile-v${{ steps.game.outputs.version }}" \
+            "$ZIP" \
+            --title "Exile v${{ steps.game.outputs.version }}" \
+            --notes-file "$RUNNER_TEMP/exile-notes.txt"
+
+      - name: Update latest.json
+        if: steps.check.outputs.exists == 'false'
+        env:
+          PACKAGE_VERSION: ${{ steps.game.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, os
+
+          path = "Games/exile/latest.json"
+          with open("Games/exile/game.json", encoding="utf-8") as fh:
+              game = json.load(fh)
+          with open(path, encoding="utf-8") as fh:
+              current = json.load(fh)
+
+          version = os.environ["PACKAGE_VERSION"]
+          data = {
+              "version": version,
+              "download_url": "https://github.com/GamerCr4cked/Omnyx/releases/download/"
+                              f"exile-v{version}/exile-{version}.zip",
+              "sha256": os.environ["SHA256"],
+              "size": int(os.environ["SIZE"]),
+              "notes": str(game.get("release_notes", current.get("notes", ""))),
+              "published_at": datetime.datetime.now(datetime.timezone.utc)
+                              .strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          with open(path, "w", encoding="utf-8") as fh:
+              json.dump(data, fh, indent=2)
+              fh.write("\n")
+          PY
+
+      - name: Commit updated latest.json
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Games/exile/latest.json; then
+            echo "latest.json already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Games/exile/latest.json
+          git commit -m "chore(exile): publish v${{ steps.game.outputs.version }} [skip ci]"
+          git push

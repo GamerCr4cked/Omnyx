@@ -1,5 +1,5 @@
 class_name OmnyxStoryDirector
-extends RefCounted
+extends Node
 
 ## Linear story playback for Story Mode.
 ##
@@ -7,7 +7,7 @@ extends RefCounted
 ## objective and a `complete_if` condition. The runtime watches world flags and
 ## opened objects; when a beat's condition becomes true the director advances,
 ## applies the beat's `on_complete` flags, and announces the new beat. Nothing
-## in this class names a world, a character or an Exile story id.
+## in this class names a world, a character or a story id.
 
 signal beat_changed(index: int, beat: Dictionary)
 signal story_completed

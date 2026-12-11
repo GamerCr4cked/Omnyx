@@ -38,13 +38,15 @@ var _walk_frame := 0
 var _trail: Array[Vector2i] = []
 
 
-func setup(sheet_path: String, meta: Dictionary) -> void:
+func setup(sheet_path: String, meta: Dictionary, texture: Texture2D = null) -> void:
 	_sprite = Sprite2D.new()
 	_sprite.name = "Sprite"
 	_sprite.centered = false
 	_sprite.show_behind_parent = true
-	if sheet_path != "":
-		_sprite.texture = load(sheet_path)
+	if texture != null:
+		_sprite.texture = texture
+	elif sheet_path != "":
+		_sprite.texture = OmnyxAssets.texture(sheet_path)
 	_sprite.hframes = maxi(1, int(meta.get("columns", 3)))
 	_sprite.vframes = maxi(1, int(meta.get("rows", 4)))
 	var raw_directions: Array = meta.get("directions", [])

@@ -1,7 +1,7 @@
 class_name StagePlayer
 extends Control
 
-## Keyboard-only Stage scene. Reads the existing Exile stage JSON shot list and
+## Keyboard-only Stage scene. Reads the world's stage JSON shot list and
 ## presents a letterboxed dialogue band with a typewriter reveal. No mouse.
 
 signal finished(stage_id: String, on_complete: Dictionary)

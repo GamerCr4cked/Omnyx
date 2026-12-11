@@ -18,8 +18,8 @@ const EnemyScript := preload("res://src/combat/Enemy.gd")
 const PlayerScript := preload("res://src/world/GridPlayer.gd")
 const CompanionScript := preload("res://src/world/TrailCompanion.gd")
 
-const WORLDS_ROOT := "res://worlds"
-const WORLD_MANIFEST := "res://worlds/exile/world.json"
+const WORLDS_ROOT := "res://Games/exile/worlds"
+const WORLD_MANIFEST := "res://Games/exile/worlds/exile/world.json"
 
 var checks := 0
 var failures := 0

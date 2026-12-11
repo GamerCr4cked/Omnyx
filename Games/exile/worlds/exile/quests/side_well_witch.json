@@ -1,0 +1,50 @@
+{
+  "id": "side_well_witch",
+  "title": "The Well Witch",
+  "type": "side",
+  "giver": "marra_well",
+  "unlocks": {
+    "after_arc": 1,
+    "before_arc": 3
+  },
+  "requires": {
+    "flags": {
+      "exiled": true,
+      "arc": ">=2"
+    }
+  },
+  "map": "hollowbrook",
+  "steps": [
+    {
+      "id": "hear_rumor",
+      "text": "Ask Marra what she knows about the well."
+    },
+    {
+      "id": "find_echo",
+      "text": "Return to the well after dusk.",
+      "condition": {
+        "flags": {
+          "well_rumor_heard": true
+        }
+      }
+    },
+    {
+      "id": "follow_voice",
+      "text": "Follow the voice beneath the old stones."
+    },
+    {
+      "id": "resolve",
+      "text": "Decide what the village should know.",
+      "choices": [
+        "tell_marra",
+        "keep_secret"
+      ]
+    }
+  ],
+  "reward": {
+    "xp": 40,
+    "flags": {
+      "well_witch_resolved": true
+    }
+  }
+}
