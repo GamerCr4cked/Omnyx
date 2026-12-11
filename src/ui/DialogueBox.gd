@@ -20,13 +20,12 @@ const CYAN := Color("55d6e8")
 const GOLD := Color("f2c14e")
 const BONE := Color("e8e4f2")
 const MUTED := Color("8da9b8")
-const ROSE := Color("d45c6e")
 
 var active := false
 var session: OmnyxDialogueSession
 var speaker_names: Dictionary = {}
 var portraits: Dictionary = {}
-var player_name := "Ren"
+var player_name := "Traveler"
 var chars_per_second := 58.0
 
 var _style := "dialogue"
@@ -353,6 +352,4 @@ func _accent_for(speaker: String) -> Color:
 		return GOLD
 	if speaker == "nature":
 		return Color("6fbf73")
-	if speaker in ["osric", "warden"]:
-		return ROSE
 	return CYAN

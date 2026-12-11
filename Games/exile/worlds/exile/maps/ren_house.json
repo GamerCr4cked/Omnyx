@@ -746,7 +746,10 @@
       ],
       "action": "open",
       "cost": 1,
-      "permanent": true
+      "permanent": true,
+      "set": {
+        "dream_action_completed": true
+      }
     }
   ]
 }

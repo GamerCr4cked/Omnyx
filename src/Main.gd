@@ -14,6 +14,8 @@ var library: GameLibrary
 var library_ui: OmnyxGameLibrary
 var runtime: OmnyxGameRuntime = null
 var current_game: OmnyxPackage = null
+var platform_overlay: OmnyxPlatformOverlay = null
+var platform_layer: CanvasLayer = null
 var launching := false
 
 
@@ -46,12 +48,22 @@ func _ready() -> void:
 	library_ui.open()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if runtime == null:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and runtime != null:
+		runtime.save_now()
+
+
+## Keep the Omnyx mark out of the way while the game shows its own dialogue,
+## cutscenes or menu. Input never reaches this node from the game.
+func _process(_delta: float) -> void:
+	if runtime == null or platform_overlay == null:
 		return
-	if event.is_action_pressed("menu_back"):
-		_return_to_library()
-		get_viewport().set_input_as_handled()
+	var game_ui_open := runtime.stage_active
+	if runtime.menu != null and runtime.menu.active:
+		game_ui_open = true
+	if runtime.dialogue_box != null and runtime.dialogue_box.active:
+		game_ui_open = true
+	platform_overlay.logo_visible = not game_ui_open
 
 
 func _on_library_closed() -> void:
@@ -90,10 +102,61 @@ func _launch_game(pkg: OmnyxPackage) -> void:
 	add_child(runtime)
 	runtime.setup(pkg, world, save_directory, 1)
 	runtime.start()
+	_create_platform_overlay(pkg)
+
+
+## The Omnyx mark and the platform pause menu sit above every game. Input is
+## paused with the scene tree so dialogue, cutscenes and combat all freeze
+## together while the player is in the platform menu.
+func _create_platform_overlay(pkg: OmnyxPackage) -> void:
+	platform_layer = CanvasLayer.new()
+	platform_layer.name = "PlatformLayer"
+	platform_layer.layer = 150
+	add_child(platform_layer)
+
+	platform_overlay = OmnyxPlatformOverlay.new()
+	platform_overlay.name = "PlatformOverlay"
+	platform_overlay.set_game_info(
+		str(pkg.manifest.get("title", pkg.get_id())),
+		pkg.get_version()
+	)
+	platform_layer.add_child(platform_overlay)
+	platform_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	platform_overlay.opened.connect(_on_platform_opened)
+	platform_overlay.closed.connect(_on_platform_closed)
+	platform_overlay.leave_requested.connect(_on_platform_leave)
+	platform_overlay.quit_requested.connect(_on_platform_quit)
+
+
+func _on_platform_opened() -> void:
+	get_tree().paused = true
+
+
+func _on_platform_closed() -> void:
+	get_tree().paused = false
+
+
+func _on_platform_leave() -> void:
+	_return_to_library(true)
+
+
+func _on_platform_quit() -> void:
+	if runtime != null:
+		runtime.save_now()
+	get_tree().paused = false
+	get_tree().quit()
 
 
 func _return_to_library(show_library: bool = true) -> void:
+	get_tree().paused = false
+	if platform_overlay != null:
+		platform_overlay.queue_free()
+		platform_overlay = null
+	if platform_layer != null:
+		platform_layer.queue_free()
+		platform_layer = null
 	if runtime != null:
+		runtime.save_now()
 		runtime.queue_free()
 		runtime = null
 	current_game = null

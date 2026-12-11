@@ -1,5 +1,8 @@
 {
   "id": "accusation",
+  "on_complete": {
+    "stage": "exile_sequence"
+  },
   "lines": [
     {
       "speaker": "narrator",
@@ -45,6 +48,7 @@
       "label": "deny",
       "speaker": "osric",
       "text": "I believe you may be telling the truth. That does not make you safe to keep here.",
+      "goto": "end",
       "set": {
         "accusation_resolved": true
       }
@@ -53,9 +57,15 @@
       "label": "question",
       "speaker": "osric",
       "text": "The water darkened first. Then the animals. Then the dreams. You were at the center of it.",
+      "goto": "end",
       "set": {
         "accusation_resolved": true
       }
+    },
+    {
+      "label": "end",
+      "speaker": "narrator",
+      "text": "The hall decides without another word. The road is waiting."
     }
   ]
 }

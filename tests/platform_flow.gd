@@ -81,7 +81,132 @@ func _run() -> void:
 	runtime._save_game()
 	var save_path := TEST_SAVES.path_join("exile").path_join("slot_1.json")
 	_check(FileAccess.file_exists(save_path), "runtime writes a save outside the package")
+	_check(runtime.story_ready, "runtime loads the entry story")
+	_check(
+		runtime.hud.objective_text == runtime.story.current_objective().to_upper(),
+		"HUD objective comes from the story"
+	)
+
+	runtime.flags["intro_seen"] = true
+	runtime._advance_story()
+	_check(runtime.story.index == 1, "story advances when the intro flag is set")
+	runtime.flags["examined_notes"] = true
+	runtime.flags["examined_workbench"] = true
+	runtime.flags["examined_window"] = true
+	runtime._advance_story()
+	_check(runtime.story.index == 2, "story advances through the house beat")
+	runtime.flags["dream_action_completed"] = true
+	runtime._advance_story()
+	_check(runtime.story.index == 3, "story advances through the dream door beat")
+	_check(
+		runtime.hud.objective_text == runtime.story.current_objective().to_upper(),
+		"HUD objective follows the new beat"
+	)
+
+	runtime.stage_active = false
+	runtime.player.locked = false
+	runtime._change_map("hollowbrook", 24, 23, "up")
+	runtime._world_interact()
+	_check(runtime.dialogue_box.active, "talking to an NPC opens the dialogue box")
+	_check(runtime.player.locked, "dialogue locks player movement")
+	var guard := 0
+	while runtime.dialogue_box.active and guard < 40:
+		runtime.dialogue_box._advance()
+		guard += 1
+	_check(not runtime.dialogue_box.active, "dialogue closes at the last line")
+	_check(not runtime.player.locked, "dialogue returns control to the player")
+
+	runtime._open_menu("QUEST")
+	_check(runtime.menu.active, "quest screen opens from the keyboard")
+	_check(runtime.menu.story == runtime.story, "quest screen reads the active story")
+	Input.action_press("menu_back")
+	runtime.menu._process(0.0)
+	Input.action_release("menu_back")
+	_check(runtime.menu.active, "Esc does not close the in-game menu")
+	Input.action_press("menu_close")
+	runtime.menu._process(0.0)
+	Input.action_release("menu_close")
+	_check(not runtime.menu.active and not runtime.player.locked, "Backspace closes the in-game menu")
 	runtime.queue_free()
+	await process_frame
+
+	var overlay := OmnyxPlatformOverlay.new()
+	overlay.settings_path = TEST_CONFIG.path_join("overlay_settings.cfg")
+	overlay.set_game_info("Exile", "0.1.0")
+	root.add_child(overlay)
+	overlay.size = Vector2(640, 360)
+	var logo := overlay._logo_rect()
+	_check(
+		logo.position.x > 0.0 and logo.end.x <= 640.0 and logo.position.y >= 24.0,
+		"Omnyx mark sits inside the game screen"
+	)
+	Input.action_press("menu_back")
+	overlay._process(0.0)
+	Input.action_release("menu_back")
+	_check(overlay.active, "Esc opens the Omnyx overlay")
+	overlay.close()
+
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = logo.get_center()
+	overlay._gui_input(click)
+	_check(overlay.active, "clicking the Omnyx mark opens the overlay")
+	overlay.close()
+
+	overlay.open()
+	_check(overlay.active, "Omnyx overlay opens from the game")
+	overlay._move_selection(2)
+	_check(overlay.selected_index == 2, "overlay selection moves with the keyboard")
+	overlay._activate()
+	_check(overlay.confirm_action == "leave", "leaving the game asks for confirmation")
+	overlay._back()
+	_check(overlay.confirm_action == "", "Esc cancels the leave confirmation")
+	overlay.open_settings()
+	_check(overlay.page == "SETTINGS", "Omnyx settings page opens")
+	overlay._move_selection(1)
+	overlay._change_setting(1)
+	_check(overlay.master_volume == 90, "master volume changes from the platform settings")
+	overlay.close()
+	_check(not overlay.active, "Omnyx overlay closes back to the game")
+
+	var reloaded := OmnyxPlatformOverlay.new()
+	reloaded.settings_path = overlay.settings_path
+	root.add_child(reloaded)
+	_check(reloaded.master_volume == 90, "platform settings persist between launches")
+	reloaded.queue_free()
+	overlay.queue_free()
+	await process_frame
+
+	var main: Node = load("res://src/main.tscn").instantiate()
+	main.games_directory = TEST_GAMES
+	main.save_directory = TEST_SAVES
+	root.add_child(main)
+	await process_frame
+	main.library.refresh()
+	var host_pkg: OmnyxPackage = main.library.get_installed("exile")
+	_check(host_pkg != null, "host discovers the installed package")
+	if host_pkg != null:
+		main._launch_game(host_pkg)
+		await process_frame
+		await process_frame
+		_check(
+			main.runtime != null and main.platform_overlay != null,
+			"host launches the game with the platform overlay"
+		)
+		main.platform_overlay.open()
+		_check(paused, "platform overlay pauses the running game")
+		main.platform_overlay.close()
+		_check(not paused, "resuming unpauses the running game")
+		main.platform_overlay.open()
+		main.platform_overlay.selected_index = 2
+		main.platform_overlay._activate()
+		main.platform_overlay._activate()
+		await process_frame
+		_check(main.runtime == null, "leaving the game frees the runtime")
+		_check(main.library_ui.active, "leaving the game opens the library")
+		_check(not paused, "leaving the game unpauses the tree")
+	main.queue_free()
 	await process_frame
 
 	var update := _watch(library.update_finished)

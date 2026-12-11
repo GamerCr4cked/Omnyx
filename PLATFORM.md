@@ -154,11 +154,24 @@ The shared runtime provides `OmnyxPackage` with helpers:
 
 Screens (all keyboard-only, no mouse):
 1. **Library** — installed games, play/update/uninstall/reset
-2. **Store / Catalogue** — browse `Games/catalogue.json`, install new games
+2. **Store / Catalogue** — browse `catalogue.json`, install new games
 3. **Game Page** — cover, description, version, update button, reset data, uninstall
-4. **Settings** — global (display, audio) + per-game overrides
+
+Global display and audio settings live in the **Omnyx platform menu** that overlays every running game (see below).
 
 No Exile strings, no Exile art in host code. Host only knows `game.json` fields.
+
+## Platform Overlay
+
+Every launched game hosts the same Omnyx layer above it:
+
+- A small **OMNYX mark** sits in the top-right corner of the game.
+- Clicking the mark, or pressing `Esc`, opens the platform menu.
+- The menu offers **Resume**, **Settings** (fullscreen + master volume), **Leave Game** (save and return to the library) and **Quit Omnyx**. Leave and quit ask for a second press.
+- Opening the menu pauses the scene tree, so dialogue, cutscenes, combat and timers all freeze together.
+- Global settings are stored in `user://omnyx_settings.cfg` and shared by every game.
+
+`Esc` belongs to the platform layer only. In-game menus close with `Backspace`, so a game never steals the platform key.
 
 ## Shared Runtime
 
@@ -166,9 +179,11 @@ World-agnostic systems used by every game:
 - Map rendering (2D now, 2.5D/HD-2D target)
 - Grid / free movement
 - Dialogue engine (`DialogueSession`, `DialogueBox`)
+- Story director (ordered beats, flag/opened conditions, objectives)
 - Stage player (letterboxed cutscenes)
 - Combat (turn-based, spell system)
-- Quest/Map/Settings screens
+- Quest/Map/Settings screens (`Q`, `M`, `O`; `Backspace` closes)
+- Platform menu (Omnyx mark or `Esc`; pause, settings, leave, quit)
 - Save/load (slot-based, per-game)
 - Dream/Tether mechanics (Exile-specific but generic API)
 
@@ -197,7 +212,9 @@ Nothing in runtime references "exile", "ren", "arc1", or any Exile flag.
 7. **Reset / Uninstall** — done (library action menu, double-confirm)
 8. **Catalogue screen** — done (bundled `catalogue.json`)
 9. **Launch integration** — done (`Main` → `OmnyxGameRuntime`; runtime owns no game ids)
-10. **Only then**: resume Exile story wiring (dialogue box, story director, Arc 1) inside `Games/exile/`
+10. **Story wiring** — done (story director, NPC dialogue, sign/note dialogue, Quest/Map/Settings, Arc 1 flags and triggers)
+11. **Platform overlay** — done (Omnyx mark, `Esc`, pause, global settings, leave/quit)
+12. **Next**: content polish and the remaining Arc 1 presentation pass
 
 ## Safety Rules
 

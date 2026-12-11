@@ -3,13 +3,13 @@ extends Control
 
 ## Story-mode menu with dedicated Quest, Map and Settings screens.
 ##
-## Q / M / O open the matching page directly; Esc closes. The screen is drawn at
-## the 640x360 logical size and never asks the player to use a mouse.
+## Q / M / O open the matching page directly; Backspace closes. Esc is reserved
+## for the Omnyx platform overlay, so Exile never owns that key. The screen is
+## drawn at the 640x360 logical size and never asks the player to use a mouse.
 
 signal closed
 signal save_requested
 signal text_speed_changed(index: int)
-signal fullscreen_changed(enabled: bool)
 
 const PAGES := ["QUEST", "MAP", "SETTINGS"]
 const TEXT_SPEEDS := ["SLOW", "NORMAL", "FAST"]
@@ -37,7 +37,6 @@ var current_map: OmnyxMap
 var current_location := ""
 var visited: Array = []
 var text_speed_index := 1
-var fullscreen := false
 
 var _row := 0
 var _scroll := 0
@@ -55,15 +54,13 @@ func set_context(
 	map_ref: OmnyxMap,
 	location_label: String,
 	visited_entries: Array,
-	speed_index: int,
-	fullscreen_on: bool
+	speed_index: int
 ) -> void:
 	story = story_ref
 	current_map = map_ref
 	current_location = location_label
 	visited = visited_entries
 	text_speed_index = clampi(speed_index, 0, TEXT_SPEEDS.size() - 1)
-	fullscreen = fullscreen_on
 
 
 func open_page(page_id: String) -> void:
@@ -98,7 +95,7 @@ func _process(delta: float) -> void:
 		_notice_timer = maxf(0.0, _notice_timer - delta)
 		queue_redraw()
 
-	if Input.is_action_just_pressed("menu_back"):
+	if Input.is_action_just_pressed("menu_close"):
 		close()
 		return
 	if Input.is_action_just_pressed("quest") and page != "QUEST":
@@ -125,7 +122,7 @@ func _process(delta: float) -> void:
 
 func _move_selection(direction: int) -> void:
 	if page == "SETTINGS":
-		_row = wrapi(_row + direction, 0, 4)
+		_row = wrapi(_row + direction, 0, 3)
 	else:
 		var limit := maxi(1, _scroll_limit())
 		_scroll = clampi(_scroll + direction, 0, limit)
@@ -137,26 +134,17 @@ func _handle_settings() -> void:
 		if _row == 0:
 			text_speed_index = wrapi(text_speed_index - 1, 0, TEXT_SPEEDS.size())
 			text_speed_changed.emit(text_speed_index)
-		elif _row == 1:
-			fullscreen = not fullscreen
-			fullscreen_changed.emit(fullscreen)
 		queue_redraw()
 	elif Input.is_action_just_pressed("move_right"):
 		if _row == 0:
 			text_speed_index = wrapi(text_speed_index + 1, 0, TEXT_SPEEDS.size())
 			text_speed_changed.emit(text_speed_index)
-		elif _row == 1:
-			fullscreen = not fullscreen
-			fullscreen_changed.emit(fullscreen)
 		queue_redraw()
 
 	if Input.is_action_just_pressed("menu_confirm"):
 		if _row == 1:
-			fullscreen = not fullscreen
-			fullscreen_changed.emit(fullscreen)
-		elif _row == 2:
 			save_requested.emit()
-		elif _row == 3:
+		elif _row == 2:
 			close()
 		queue_redraw()
 
@@ -197,7 +185,7 @@ func _draw() -> void:
 	draw_string(
 		font,
 		Vector2(16, size.y - 8),
-		"W/S  SELECT     A/D  CHANGE     E  CONFIRM     ESC  CLOSE",
+		"W/S  SELECT     A/D  CHANGE     E  CONFIRM     BACKSPACE  CLOSE",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		460,
 		8,
@@ -312,7 +300,7 @@ func _draw_quest_page(font: Font) -> void:
 	draw_string(
 		font,
 		Vector2(x + 300, y + 16),
-		"ARC I",
+		"MAIN STORY",
 		HORIZONTAL_ALIGNMENT_RIGHT,
 		130,
 		8,
@@ -490,7 +478,6 @@ func _draw_settings_page(font: Font) -> void:
 
 	var rows := [
 		["TEXT SPEED", TEXT_SPEEDS[text_speed_index]],
-		["FULLSCREEN", "ON" if fullscreen else "OFF"],
 		["SAVE GAME", "WRITE SLOT"],
 		["CLOSE MENU", "RETURN"],
 	]
@@ -519,7 +506,7 @@ func _draw_settings_page(font: Font) -> void:
 			9,
 			GOLD if selected else MUTED
 		)
-		if selected and position < 2:
+		if selected and position < 1:
 			draw_string(
 				font,
 				rect.position + Vector2(256, 15),

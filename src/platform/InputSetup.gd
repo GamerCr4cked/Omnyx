@@ -18,6 +18,10 @@ const BINDINGS := {
 	"menu_confirm": [KEY_E, KEY_ENTER, KEY_SPACE],
 	"menu_cancel": [KEY_Q, KEY_ESCAPE],
 	"menu_back": [KEY_ESCAPE],
+	"menu_close": [KEY_BACKSPACE],
+	"quest": [KEY_Q],
+	"map_screen": [KEY_M],
+	"settings_screen": [KEY_O],
 	"fullscreen": [KEY_F11],
 }
 

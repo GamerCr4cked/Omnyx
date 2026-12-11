@@ -6,7 +6,9 @@ extends SceneTree
 ##
 ##   godot --path . --rendering-driver opengl3 --script res://tests/screenshot_runner.gd
 ##
-## Output (ignored): _shot_library.png, _shot_library_installed.png, _shot_game.png
+## Output (ignored): _shot_library.png, _shot_library_installed.png,
+## _shot_game.png, _shot_dialogue.png, _shot_quest.png, _shot_map.png,
+## _shot_settings.png, _shot_platform.png, _shot_platform_settings.png
 
 const GAMES := "user://omnyx_screens/games"
 const SAVES := "user://omnyx_screens/saves"
@@ -48,6 +50,42 @@ func _run() -> void:
 		await _frames(30)
 		_expect(main.runtime != null, "host launches the shared runtime")
 		await _capture("res://_shot_game.png")
+
+		var runtime: OmnyxGameRuntime = main.runtime
+		runtime.stage_active = false
+		runtime.player.locked = false
+		runtime._change_map("hollowbrook", 24, 23, "up")
+		runtime._world_interact()
+		_expect(runtime.dialogue_box.active, "NPC dialogue opens in the live runtime")
+		await _frames(4)
+		await _capture("res://_shot_dialogue.png")
+		runtime.dialogue_box.reveal_all()
+		await _frames(2)
+		await _capture("res://_shot_dialogue_revealed.png")
+		runtime.dialogue_box.close()
+		runtime._open_menu("QUEST")
+		_expect(runtime.menu.active, "quest screen opens in the live runtime")
+		await _frames(3)
+		await _capture("res://_shot_quest.png")
+		runtime.menu.close()
+		runtime._open_menu("MAP")
+		await _frames(3)
+		await _capture("res://_shot_map.png")
+		runtime.menu.close()
+		runtime._open_menu("SETTINGS")
+		await _frames(3)
+		await _capture("res://_shot_settings.png")
+		runtime.menu.close()
+
+		_expect(main.platform_overlay != null, "host adds the Omnyx platform overlay")
+		main.platform_overlay.open()
+		_expect(main.platform_overlay.active, "Omnyx overlay opens from the game")
+		await _frames(3)
+		await _capture("res://_shot_platform.png")
+		main.platform_overlay.open_settings()
+		await _frames(3)
+		await _capture("res://_shot_platform_settings.png")
+		main.platform_overlay.close()
 
 	print("SCREENS OK")
 	quit(0)
