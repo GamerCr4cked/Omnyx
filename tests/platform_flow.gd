@@ -86,6 +86,8 @@ func _run() -> void:
 		runtime.hud.objective_text == runtime.story.current_objective().to_upper(),
 		"HUD objective comes from the story"
 	)
+	_check(not runtime.stage.backdrop.is_empty(), "stage paints the backdrop from its set")
+	_check(runtime.stage.cast_portraits.has("ren"), "stage builds portraits for the cast")
 
 	runtime.flags["intro_seen"] = true
 	runtime._advance_story()

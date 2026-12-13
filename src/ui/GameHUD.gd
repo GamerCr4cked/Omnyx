@@ -5,6 +5,10 @@ extends Control
 ## readout from overlapping, which the Python HUD did on short screens.
 
 var objective_text := "EXPLORE - INTERACT - REMEMBER"
+var objective_title := "OBJECTIVE"
+var objective_progress := ""
+var objective_done := 0
+var objective_total := 0
 var location_text := ""
 var prompt_text := ""
 var slot_text := ""
@@ -66,7 +70,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 	var width := size.x
 
 	draw_rect(Rect2(0, 0, width, TOP_H), PANEL)
@@ -75,7 +79,7 @@ func _draw() -> void:
 	draw_string(
 		font,
 		Vector2(10, 16),
-		_clip(objective_text, OBJECTIVE_W - 4.0, 10),
+		_clip(objective_title, OBJECTIVE_W - 4.0, 10),
 		HORIZONTAL_ALIGNMENT_LEFT,
 		OBJECTIVE_W - 4.0,
 		10,
@@ -100,8 +104,8 @@ func _draw() -> void:
 		GOLD
 	)
 
-	if companion_visible:
-		_draw_mood_panel(font)
+	if objective_text != "":
+		_draw_objective_card(font)
 
 	_draw_vitals(font)
 
@@ -140,28 +144,61 @@ func _draw() -> void:
 		)
 
 
-func _draw_mood_panel(font: Font) -> void:
-	var rect := Rect2(10, 32, 176, 48)
+## Compact story card in the space the old mood meters used. Keeps the current
+## objective readable without stealing camera space.
+func _draw_objective_card(font: Font) -> void:
+	var rect := Rect2(10, 32, 250, 56)
 	draw_rect(rect, PANEL)
 	draw_rect(rect, LINE, false, 1.0)
-	draw_string(font, Vector2(18, 46), companion_name, HORIZONTAL_ALIGNMENT_LEFT, 130, 9, CYAN)
+	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), CYAN)
+	draw_string(font, Vector2(20, 46), "OBJECTIVE", HORIZONTAL_ALIGNMENT_LEFT, 120, 8, GOLD)
 
-	var rows := [
-		["trust", "TRUST", Color("6fbf73")],
-		["warmth", "WARM", Color("f2c14e")],
-		["tension", "TENSE", ROSE],
-	]
-	var y := 52.0
-	for row in rows:
-		var key := str(row[0])
-		draw_string(font, Vector2(18, y + 6), str(row[1]), HORIZONTAL_ALIGNMENT_LEFT, 38, 8, MUTED)
-		var value := int(mood_values.get(key, 0))
-		var bar := Rect2(60, y, 112, 6)
-		draw_rect(bar, INK)
-		if value > 0:
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(value) / 10.0, 0.0, 1.0), bar.size.y)), row[2])
-		draw_string(font, Vector2(176, y + 6), "%d" % value, HORIZONTAL_ALIGNMENT_RIGHT, 8, 8, BONE)
-		y += 10.0
+	var lines := _wrap(objective_text.to_upper(), 226.0, 9)
+	for index in range(mini(lines.size(), 2)):
+		draw_string(
+			font,
+			Vector2(20, 58 + index * 11),
+			str(lines[index]),
+			HORIZONTAL_ALIGNMENT_LEFT,
+			226.0,
+			9,
+			BONE
+		)
+
+	if objective_total > 0:
+		var pip_y := rect.end.y - 10.0
+		var shown := mini(objective_total, 12)
+		for index in range(shown):
+			var filled := index < mini(objective_done, objective_total)
+			draw_rect(
+				Rect2(20 + index * 10.0, pip_y, 6, 4),
+				CYAN if filled else Color(0.16, 0.22, 0.30, 1.0)
+			)
+		if objective_progress != "":
+			draw_string(
+				font,
+				Vector2(rect.position.x + 118, pip_y + 4),
+				objective_progress,
+				HORIZONTAL_ALIGNMENT_RIGHT,
+				122,
+				8,
+				MUTED
+			)
+
+
+func _wrap(text: String, max_width: float, font_size: int) -> Array:
+	var result: Array = []
+	var current := ""
+	for word in text.split(" ", false):
+		var candidate := word if current == "" else current + " " + word
+		if current != "" and OmnyxType.body().get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+			result.append(current)
+			current = word
+		else:
+			current = candidate
+	if current != "":
+		result.append(current)
+	return result
 
 
 func _draw_vitals(font: Font) -> void:
@@ -242,7 +279,7 @@ func _draw_prompt(font: Font, width: float) -> void:
 
 
 func _clip(text: String, max_width: float, font_size: int) -> String:
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
 		return text
 	var result := text

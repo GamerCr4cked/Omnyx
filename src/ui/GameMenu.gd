@@ -42,11 +42,14 @@ var _row := 0
 var _scroll := 0
 var _notice := ""
 var _notice_timer := 0.0
+var _sfx: OmnyxSfx
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
+	_sfx = OmnyxSfx.new()
+	add_child(_sfx)
 
 
 func set_context(
@@ -79,7 +82,13 @@ func close() -> void:
 		return
 	active = false
 	hide()
+	_cue("cancel")
 	closed.emit()
+
+
+func _cue(id: String) -> void:
+	if _sfx != null:
+		_sfx.play(id)
 
 
 func notify(text: String) -> void:
@@ -101,14 +110,17 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("quest") and page != "QUEST":
 		page = "QUEST"
 		_row = 0
+		_cue("move")
 		queue_redraw()
 	elif Input.is_action_just_pressed("map_screen") and page != "MAP":
 		page = "MAP"
 		_row = 0
+		_cue("move")
 		queue_redraw()
 	elif Input.is_action_just_pressed("settings_screen") and page != "SETTINGS":
 		page = "SETTINGS"
 		_row = 0
+		_cue("move")
 		queue_redraw()
 
 	if Input.is_action_just_pressed("move_up"):
@@ -126,6 +138,7 @@ func _move_selection(direction: int) -> void:
 	else:
 		var limit := maxi(1, _scroll_limit())
 		_scroll = clampi(_scroll + direction, 0, limit)
+	_cue("move")
 	queue_redraw()
 
 
@@ -134,16 +147,19 @@ func _handle_settings() -> void:
 		if _row == 0:
 			text_speed_index = wrapi(text_speed_index - 1, 0, TEXT_SPEEDS.size())
 			text_speed_changed.emit(text_speed_index)
+		_cue("move")
 		queue_redraw()
 	elif Input.is_action_just_pressed("move_right"):
 		if _row == 0:
 			text_speed_index = wrapi(text_speed_index + 1, 0, TEXT_SPEEDS.size())
 			text_speed_changed.emit(text_speed_index)
+		_cue("move")
 		queue_redraw()
 
 	if Input.is_action_just_pressed("menu_confirm"):
 		if _row == 1:
 			save_requested.emit()
+			_cue("confirm")
 		elif _row == 2:
 			close()
 		queue_redraw()
@@ -160,7 +176,7 @@ func _scroll_limit() -> int:
 func _draw() -> void:
 	if not active:
 		return
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 
 	draw_rect(Rect2(0, 0, size.x, size.y), INK)
 	draw_rect(Rect2(0, 0, size.x, HEADER_H), Color(0.035, 0.055, 0.085, 0.98))
@@ -540,7 +556,7 @@ func _page_title() -> String:
 
 
 func _clip(text: String, max_width: float, font_size: int) -> String:
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= max_width:
 		return text
 	var result := text

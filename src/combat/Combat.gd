@@ -541,7 +541,7 @@ func _draw() -> void:
 			var angle := index * PI / 3.0
 			draw_circle(centre + Vector2(cos(angle), sin(angle)) * radius, 1.0, burst["colour"])
 
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 	for raw in floaters:
 		var floater: Dictionary = raw
 		var alpha := 1.0

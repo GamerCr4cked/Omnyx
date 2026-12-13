@@ -28,16 +28,28 @@ var portraits: Dictionary = {}
 var player_name := "Traveler"
 var chars_per_second := 58.0
 
+@export var font: FontFile
+
 var _style := "dialogue"
 var _visible_chars := 0.0
 var _line_total := 0
 var _choice_index := 0
 var _wrapped: Array = []
+var _sfx: OmnyxSfx
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
+	if font == null:
+		font = load("res://assets/fonts/silkscreen.ttf") as FontFile
+	_sfx = OmnyxSfx.new()
+	add_child(_sfx)
+
+
+func _cue(id: String) -> void:
+	if _sfx != null:
+		_sfx.play(id)
 
 
 func open(session_ref: OmnyxDialogueSession, style_name: String = "dialogue") -> void:
@@ -83,9 +95,11 @@ func _process(delta: float) -> void:
 	if not choices.is_empty() and _revealed():
 		if Input.is_action_just_pressed("move_up"):
 			_choice_index = wrapi(_choice_index - 1, 0, choices.size())
+			_cue("move")
 			queue_redraw()
 		elif Input.is_action_just_pressed("move_down"):
 			_choice_index = wrapi(_choice_index + 1, 0, choices.size())
+			_cue("move")
 			queue_redraw()
 
 	if Input.is_action_just_pressed("dialogue_advance"):
@@ -98,14 +112,17 @@ func _advance() -> void:
 		return
 	if not _revealed():
 		reveal_all()
+		_cue("blip")
 		return
 
 	var choices: Array = session.current.get("choices", [])
 	if not choices.is_empty():
 		if not session.advance(_choice_index):
 			return
+		_cue("confirm")
 	else:
 		session.advance()
+		_cue("blip")
 
 	if session.finished:
 		close()
@@ -132,13 +149,13 @@ func _refresh_layout() -> void:
 
 
 func _wrap_text(text: String, max_width: float, font_size: int) -> Array:
-	var font := ThemeDB.fallback_font
+	var f: Font = font if font != null else OmnyxType.body()
 	var result: Array = []
 	for paragraph in text.split("\n"):
 		var current := ""
 		for word in paragraph.split(" ", false):
 			var candidate := word if current == "" else current + " " + word
-			if current != "" and font.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
+			if current != "" and f.get_string_size(candidate, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:
 				result.append(current)
 				current = word
 			else:
@@ -153,7 +170,7 @@ func _draw() -> void:
 	if not active or session == null or session.current.is_empty():
 		return
 
-	var font := ThemeDB.fallback_font
+	var f := font if font != null else OmnyxType.body()
 	var speaker := str(session.current.get("speaker", "narrator"))
 	var accent := _accent_for(speaker)
 	var name := _speaker_label(speaker)
@@ -181,7 +198,7 @@ func _draw() -> void:
 		1.0
 	)
 	draw_string(
-		font,
+		f,
 		name_rect.position + Vector2(8, 14),
 		name,
 		HORIZONTAL_ALIGNMENT_LEFT,
@@ -200,7 +217,7 @@ func _draw() -> void:
 		var line := str(raw_line)
 		var shown := line.substr(0, mini(remaining, line.length()))
 		draw_string(
-			font,
+			f,
 			Vector2(body_origin.x, line_y),
 			shown,
 			HORIZONTAL_ALIGNMENT_LEFT,
@@ -214,9 +231,9 @@ func _draw() -> void:
 
 	var choices: Array = session.current.get("choices", [])
 	if not choices.is_empty() and _revealed():
-		_draw_choices(font, choices, body_origin.x, maxf(line_y + 4.0, PANEL.position.y + 72.0))
+		_draw_choices(f, choices, body_origin.x, maxf(line_y + 4.0, PANEL.position.y + 72.0))
 	else:
-		_draw_footer(font, accent)
+		_draw_footer(f, accent)
 
 
 func _draw_portrait(speaker: String, accent: Color) -> void:
@@ -274,7 +291,7 @@ func _draw_rune(frame: Rect2, accent: Color) -> void:
 	draw_circle(centre, 3.0, accent)
 
 
-func _draw_choices(font: Font, choices: Array, x: float, start_y: float) -> void:
+func _draw_choices(f: Font, choices: Array, x: float, start_y: float) -> void:
 	var row_height := 17.0
 	var available := (PANEL.end.y - 24.0) - start_y
 	var rows := mini(choices.size(), maxi(1, int(available / row_height)))
@@ -289,7 +306,7 @@ func _draw_choices(font: Font, choices: Array, x: float, start_y: float) -> void
 			draw_line(Vector2(x - 4.0, y - 11.0), Vector2(x - 4.0, y + 3.0), CYAN, 2.0)
 		var prefix := "> " if selected else "  "
 		draw_string(
-			font,
+			f,
 			Vector2(x, y),
 			prefix + str(choices[position].get("text", "")),
 			HORIZONTAL_ALIGNMENT_LEFT,
@@ -299,7 +316,7 @@ func _draw_choices(font: Font, choices: Array, x: float, start_y: float) -> void
 		)
 		y += row_height
 	draw_string(
-		font,
+		f,
 		Vector2(PANEL.position.x + PANEL.size.x - 218.0, PANEL.end.y - 8.0),
 		"W/S  SELECT     E  CONFIRM",
 		HORIZONTAL_ALIGNMENT_RIGHT,
@@ -309,10 +326,10 @@ func _draw_choices(font: Font, choices: Array, x: float, start_y: float) -> void
 	)
 
 
-func _draw_footer(font: Font, accent: Color) -> void:
+func _draw_footer(f: Font, accent: Color) -> void:
 	var hint := "E  REVEAL" if not _revealed() else "E / ENTER  CONTINUE"
 	draw_string(
-		font,
+		f,
 		Vector2(PANEL.position.x + PANEL.size.x - 190.0, PANEL.end.y - 8.0),
 		hint,
 		HORIZONTAL_ALIGNMENT_RIGHT,
