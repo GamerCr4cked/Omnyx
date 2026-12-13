@@ -1,0 +1,19 @@
+{
+  "id": "wardens_hand",
+  "name": "The Warden's Hand",
+  "sprite": "warden.png",
+  "health": 34,
+  "damage": 4,
+  "speed": 0.5,
+  "aggro": 6,
+  "range": 1,
+  "windup": 0.32,
+  "recover": 0.55,
+  "leash": 16,
+  "xp": 40,
+  "tags": [
+    "boss",
+    "agent",
+    "smoke"
+  ]
+}

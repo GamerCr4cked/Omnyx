@@ -15,6 +15,7 @@ signal story_completed
 var id := ""
 var title := ""
 var beats: Array = []
+var next: Dictionary = {}
 var index := 0
 var done := false
 
@@ -41,11 +42,29 @@ func setup(world: OmnyxWorld, state: Dictionary, story_id: String = "") -> bool:
 	if beats.is_empty():
 		return false
 
+	var raw_next: Variant = data.get("next", {})
+	next = raw_next if raw_next is Dictionary else {}
+
 	index = clampi(int(state.get("story_index", 0)), 0, beats.size())
 	done = index >= beats.size()
 	_ready = true
 	advance_if_complete()
 	return true
+
+
+## True when this story hands off to another one. The runtime reads the step,
+## swaps directors and moves the player; nothing here knows the target's name.
+func has_next() -> bool:
+	return not next.is_empty() and str(next.get("story", "")) != ""
+
+
+func next_step() -> Dictionary:
+	return next
+
+
+## Public condition check so triggers can reuse the story's flag/opened rules.
+func matches(condition: Variant) -> bool:
+	return _matches(condition)
 
 
 ## Advance every beat whose condition is already satisfied. Returns true when

@@ -1,0 +1,8 @@
+{
+  "id": "ledger",
+  "name": "Water-stained ledger",
+  "stack_size": 1,
+  "kind": "lore",
+  "consumable": false,
+  "description": "A chapel ledger with three names cut out and a fourth written twice: Hollowbrook."
+}

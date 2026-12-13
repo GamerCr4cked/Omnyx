@@ -282,8 +282,8 @@ The first Stage scene in the game, and it has to teach the whole system in three
 ---
 
 ### Arc 2 — The Seeded Rumor
-**Status:** LOCKED · **Setting:** Thornreach · **Length:** 1–2h
-**New systems:** Mira's climb, town hubs, quests, shops
+**Status:** SHIPPED · **Setting:** Thornreach · **Length:** 1–2h
+**Implemented:** town hubs, the Sunken Chapel dungeon, the Warden's Hand boss, story handoff, conditional triggers. Mira's climb and shops remain future systems.
 
 Thornreach is four times the size of Hollowbrook and does not care who Ren is. That is the first relief in days. It is also how the party finds the first thread: the accusation did not start in Hollowbrook. It was delivered.
 

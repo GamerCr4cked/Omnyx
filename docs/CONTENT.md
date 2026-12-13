@@ -180,6 +180,8 @@ A map with `"type": "dream"` is the dream vision of another map, not a new place
 
 Worlds may add custom `data` to any object; the runtime passes it through untouched.
 
+**Trigger data.** A `trigger` fires when the player steps on its rectangle. `once_flag` makes it fire a single time; `stage` names a Stage scene to play; `on_enter` is the legacy scene hook. `requires` uses the same flag vocabulary as dialogue conditions (`flags`, `not_flags`, `opened`, `any`) and is checked before the trigger fires, so a scene can wait for a later beat without a second map. Item pickups may carry `set`, a flag dictionary applied when the item is taken.
+
 ---
 
 ## 5. Character format
@@ -285,6 +287,25 @@ Stage scenes live in `stages/<scene-id>.json`. Their shared visual sets live bes
 ```
 
 Cast depth is `back`, `mid`, or `front`. Shots are advanced with Enter and the whole scene can be skipped with Esc; both paths apply the authored completion flags. Camera cues include `hold`, `push_in`, `pull_out`, `pan_left`, `pan_right`, and `drift`. A Stage set may define RGB triplets for `sky`, `far`, `mid`, `ground`, and `foreground`, plus optional set-specific presentation data such as `fire_x`.
+
+## 6b. Story arcs
+
+A story document lives in `story/<id>.json` and is a list of beats with a shared condition evaluator. `world.json` names the entry story (`entry_story`); saves record the active story id and beat index, so a game can hold more than one arc without runtime changes.
+
+```json
+{
+  "id": "arc1",
+  "beats": [ { "id": "out", "title": "Out", "objective": "Leave Hollowbrook.", "complete_if": { "flags": { "exiled": true } } } ],
+  "next": {
+    "story": "arc2",
+    "set": { "arc2_started": true },
+    "map": "thornreach_gate", "x": 19, "y": 18, "facing": "up",
+    "stage": "thornreach_arrival"
+  }
+}
+```
+
+`next` is optional. When the final beat completes, the runtime fades out, applies `set`, swaps to the named story, moves to `map`/`x`/`y` with `facing`, and plays `stage` if present. Nothing in the runtime knows either story's id.
 
 ## 7. Quest and side-story format
 

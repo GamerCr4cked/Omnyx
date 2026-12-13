@@ -242,7 +242,8 @@ Nothing in runtime references "exile", "ren", "arc1", or any Exile flag.
 10. **Story wiring** — done (story director, NPC dialogue, sign/note dialogue, Quest/Map/Settings, Arc 1 flags and triggers)
 11. **Platform overlay** — done (Omnyx mark, `Esc`, pause, global settings, leave/quit)
 12. **Presentation pass** — done (pixel font, stage backdrops/camera/cast, HUD objective card, synthesized cues)
-13. **Next**: Arc 2 content and distribution polish
+13. **Arc 2 content** — done in the package source (`story/arc2.json`, Thornreach maps, chapel, the Warden's Hand, story handoff, conditional triggers, item flags). Feed publishing follows the existing tag workflow.
+14. **Next**: distribution polish (feed metadata, release notes, install/update UX) and Arc 3 content.
 
 ## Safety Rules
 

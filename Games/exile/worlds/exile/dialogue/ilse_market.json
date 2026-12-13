@@ -1,0 +1,86 @@
+{
+  "id": "ilse_market",
+  "on_complete": {
+    "set": {
+      "arc2_job_taken": true
+    }
+  },
+  "lines": [
+    {
+      "speaker": "narrator",
+      "text": "The market is three stalls pretending to be a street. Ilse is the only trader who looks at faces instead of purses."
+    },
+    {
+      "speaker": "ilse",
+      "text": "The stairwell in the square goes down to the old chapel. The sexton stopped paying for lamps a month ago, and the water down there has been rising ever since.",
+      "if": {
+        "not_flags": {
+          "arc2_job_taken": true
+        }
+      }
+    },
+    {
+      "speaker": "ilse",
+      "text": "Clear it, or find what is blocking it. Either way, bring me proof and I will pay. Six silver, and I do not ask where you slept.",
+      "if": {
+        "not_flags": {
+          "arc2_job_taken": true
+        }
+      }
+    },
+    {
+      "speaker": "ren",
+      "text": "",
+      "if": {
+        "not_flags": {
+          "arc2_job_taken": true
+        }
+      },
+      "choices": [
+        {
+          "text": "We will take the job.",
+          "goto": "accept"
+        },
+        {
+          "text": "What is down there?",
+          "goto": "ask"
+        }
+      ]
+    },
+    {
+      "label": "accept",
+      "speaker": "ilse",
+      "text": "Good. Do not touch the water, and do not trust anything that asks your name.",
+      "goto": "taken"
+    },
+    {
+      "label": "ask",
+      "speaker": "ilse",
+      "text": "Stone, water, and a door the priests sealed before they left. The last crew came back without their lanterns. Or their boots.",
+      "goto": "taken"
+    },
+    {
+      "label": "taken",
+      "speaker": "ilse",
+      "text": "Take the stairwell in the square. If the chapel is quiet, that is worse than noise.",
+      "set": {
+        "arc2_job_taken": true
+      },
+      "goto": "after"
+    },
+    {
+      "label": "after",
+      "speaker": "ilse",
+      "text": "The stairwell is in the square, south side. Bring me the ledger if you find one. I have a customer who collects old names.",
+      "if": {
+        "flags": {
+          "arc2_job_taken": true
+        }
+      }
+    },
+    {
+      "speaker": "narrator",
+      "text": "Ilse counts out the advance without looking at it. Somewhere below the square, water moves through stone."
+    }
+  ]
+}

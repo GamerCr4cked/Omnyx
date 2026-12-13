@@ -1,0 +1,18 @@
+{
+  "id": "chapel_wisp",
+  "name": "Chapel Wisp",
+  "sprite": "wisp.png",
+  "health": 7,
+  "damage": 2,
+  "speed": 0.34,
+  "aggro": 4,
+  "range": 1,
+  "windup": 0.2,
+  "recover": 0.45,
+  "leash": 9,
+  "xp": 8,
+  "tags": [
+    "spirit",
+    "smoke"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "arc2_close",
+  "title": "The Road to Thornfield",
+  "mode": "stage",
+  "set": "thornreach_dusk",
+  "cast": {
+    "ren": "front",
+    "fen": "front",
+    "mira": "mid",
+    "ysolde": "mid",
+    "bram": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "drift",
+      "text": "The south gate opens onto the road north. Thornreach does not send anyone to watch them go."
+    },
+    {
+      "speaker": "fen",
+      "focus": "fen",
+      "camera": "hold",
+      "text": "Thornfield is three days if the weather holds. Two if it does not and we are lucky."
+    },
+    {
+      "speaker": "ysolde",
+      "focus": "ysolde",
+      "camera": "push_in",
+      "text": "The seal says the rumor came from Thornfield. We are not following it there. We are bringing it back."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "pan_left",
+      "text": "Then let us be quick about it."
+    },
+    {
+      "speaker": "ren",
+      "focus": "ren",
+      "camera": "hold",
+      "text": "One more town. One more answer."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "The lanterns of Thornreach shrink behind them. Ahead, the road keeps its own counsel."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "arc2_complete": true,
+      "arc2_closed": true,
+      "arc": 3
+    }
+  }
+}

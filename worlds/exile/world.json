@@ -20,7 +20,10 @@
     "bram",
     "osric",
     "marra",
-    "shopkeeper"
+    "shopkeeper",
+    "perrin",
+    "ilse",
+    "hand"
   ],
   "playable": "ren",
   "party_start": [],

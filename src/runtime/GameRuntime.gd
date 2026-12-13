@@ -52,6 +52,7 @@ var stage_active := false
 
 var camera_pos := Vector2.ZERO
 var transitioning := false
+var arc_transitioning := false
 var companion_ready := false
 var companion_id := ""
 var respawn_pending := false
@@ -209,6 +210,7 @@ func _load_game() -> bool:
 		"flags": flags,
 		"opened": opened,
 		"story_index": int(data.get("story_index", 0)),
+		"story": str(data.get("story", "")),
 	})
 
 	player.health.hp = clampi(int(data.get("hp", player.health.maximum)), 1, player.health.maximum)
@@ -225,6 +227,12 @@ func _load_game() -> bool:
 	var facing := str(data.get("facing", world.manifest.get("start_facing", "down")))
 	_change_map(target_map, x, y, facing)
 	_setup_companion()
+	# A save made in the gap before a handoff, or from before story chaining
+	# existed, can hold a completed story. Roll it forward on load.
+	var hops := 0
+	while story_ready and story != null and story.done and story.has_next() and hops < 8:
+		hops += 1
+		_enter_next_story(story.next_step())
 	return true
 
 
@@ -243,7 +251,7 @@ func _new_game() -> void:
 	player.mana = player.max_mana
 	combat.reset_spells()
 	combat.setup(world)
-	_setup_story({"flags": flags, "opened": opened, "story_index": 0})
+	_setup_story({"flags": flags, "opened": opened, "story_index": 0, "story": ""})
 
 	var start_map := str(world.manifest.get("start_map", ""))
 	var start_x := int(world.manifest.get("start_x", 0))
@@ -260,12 +268,16 @@ func _new_game() -> void:
 
 
 func _setup_story(state: Dictionary) -> void:
+	if story != null and is_instance_valid(story):
+		story.queue_free()
+		story = null
+	story_ready = false
 	story = OmnyxStoryDirector.new()
 	story.name = "Story"
 	add_child(story)
 	story.beat_changed.connect(_on_beat_changed)
 	story.story_completed.connect(_on_story_completed)
-	story_ready = story.setup(world, state)
+	story_ready = story.setup(world, state, str(state.get("story", "")))
 
 
 ## Keep the HUD objective in step with the story, falling back to map text when a
@@ -315,6 +327,57 @@ func _on_story_completed() -> void:
 		sfx.play("unlock")
 	if hud != null:
 		hud.show_message("THE ARC IS COMPLETE.", 3.5)
+	if story != null and story.has_next():
+		call_deferred("_begin_next_story")
+
+
+## A story document may hand off to another story and map. The handoff is a
+## normal fade; the old director is replaced only once the screen is dark.
+func _begin_next_story() -> void:
+	if arc_transitioning or transitioning:
+		return
+	if story == null or not story.has_next():
+		return
+	arc_transitioning = true
+	transitioning = true
+	player.locked = true
+	_fade_to(Callable(self, "_enter_next_story").bind(story.next_step()))
+
+
+func _enter_next_story(step: Dictionary) -> void:
+	var story_id := str(step.get("story", ""))
+	if story_id == "":
+		arc_transitioning = false
+		transitioning = false
+		player.locked = false
+		return
+
+	var set_values: Dictionary = step.get("set", {})
+	for key in set_values.keys():
+		flags[str(key)] = set_values[key]
+
+	_setup_story({
+		"flags": flags,
+		"opened": opened,
+		"story_index": int(step.get("index", 0)),
+		"story": story_id,
+	})
+
+	var target_map := str(step.get("map", map_id))
+	var x := int(step.get("x", player.tx))
+	var y := int(step.get("y", player.ty))
+	var facing := str(step.get("facing", player.facing))
+	_change_map(target_map, x, y, facing)
+
+	arc_transitioning = false
+	transitioning = false
+	player.locked = false
+	_refresh_objective()
+
+	var stage_id := str(step.get("stage", ""))
+	if stage_id != "":
+		_start_stage(stage_id)
+	_save_game()
 
 
 ## Recompute opened/resolved state, advance any satisfied story beats, and save
@@ -531,6 +594,9 @@ func _world_interact() -> void:
 			_talk_to(target as Dictionary)
 		"item":
 			map.resolve_object(target as Dictionary)
+			var item_set: Dictionary = target.get("set", {})
+			for key in item_set.keys():
+				flags[str(key)] = item_set[key]
 			_advance_story()
 			_save_game()
 			var text := str(target.get("text", "Picked up."))
@@ -821,6 +887,13 @@ func _check_triggers(tile: Vector2i) -> void:
 	if trigger == null:
 		return
 
+	if story_ready and story != null:
+		story.flags = flags
+		story.opened = opened
+		var requires: Variant = trigger.get("requires", {})
+		if requires is Dictionary and not requires.is_empty() and not story.matches(requires):
+			return
+
 	var once_flag := str(trigger.get("once_flag", ""))
 	if once_flag != "" and bool(flags.get(once_flag, false)):
 		return
@@ -1037,6 +1110,7 @@ func _save_game() -> void:
 		"tether": tether,
 		"dream": dream_stat,
 		"party": [] if not companion_ready else [companion_id],
+		"story": story.id if story_ready and story != null else "",
 		"story_index": story.index if story_ready and story != null else 0,
 		"visited": visited,
 		"text_speed": text_speed_index,

@@ -1,0 +1,50 @@
+{
+  "id": "arc2_main",
+  "title": "Exile — Arc 2",
+  "type": "main",
+  "requires": {
+    "flags": {
+      "arc2_started": true
+    }
+  },
+  "steps": [
+    {
+      "id": "reach_thornreach",
+      "text": "Enter Thornreach through the south gate."
+    },
+    {
+      "id": "take_a_room",
+      "text": "Take a room at the Lampside Inn."
+    },
+    {
+      "id": "take_the_job",
+      "text": "Ask Ilse in the market about work."
+    },
+    {
+      "id": "enter_chapel",
+      "text": "Descend into the Sunken Chapel beneath the square."
+    },
+    {
+      "id": "find_the_proof",
+      "text": "Burn back the bramble and recover the ledger and shrine seal."
+    },
+    {
+      "id": "face_the_hand",
+      "text": "Confront the Warden's Hand at the altar."
+    },
+    {
+      "id": "return_to_square",
+      "text": "Return to the square after the chapel."
+    },
+    {
+      "id": "leave_thornreach",
+      "text": "Leave Thornreach by the south gate."
+    }
+  ],
+  "reward": {
+    "xp": 150,
+    "flags": {
+      "arc2_main_complete": true
+    }
+  }
+}
