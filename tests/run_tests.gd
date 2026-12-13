@@ -52,6 +52,7 @@ func _init() -> void:
 	_test_story_director()
 	_test_dialogue_session()
 	_test_arc1_content_wiring()
+	_test_presentation_assets()
 	print("")
 	if failures == 0:
 		print("OK  %d checks passed" % checks)
@@ -621,6 +622,48 @@ func _test_arc1_content_wiring() -> void:
 	var accusation := world.load_dialogue("accusation")
 	var on_complete: Dictionary = accusation.get("on_complete", {})
 	_expect(str(on_complete.get("stage", "")) == "exile_sequence", "accusation starts the exile sequence")
+
+
+func _test_presentation_assets() -> void:
+	var font := OmnyxType.body()
+	_expect(font != null, "pixel font loads")
+
+	var blip := OmnyxAudio.stream("blip")
+	_expect(blip != null and blip.data.size() > 0, "blip cue renders samples")
+	var chime := OmnyxAudio.stream("chime")
+	_expect(chime != null and chime.data.size() > blip.data.size(), "chime cue plays a sequence")
+	var ambience := OmnyxAudio.stream("ambience")
+	_expect(ambience != null and ambience.loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambience loops")
+
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var stage_data := world.load_stage("camp_arc1")
+	var set_id := str(stage_data.get("set", ""))
+	_expect(set_id == "camp_night", "camp stage names its backdrop set")
+	var backdrop := world.load_stage(set_id)
+	_expect(backdrop.get("sky", []).size() == 3, "backdrop carries a sky colour")
+	_expect(int(backdrop.get("fire_x", -1)) >= 0, "backdrop places the fire")
+	_expect(str(backdrop.get("particles", "")) != "", "backdrop names its particles")
+	var cast: Dictionary = stage_data.get("cast", {})
+	_expect(cast.get("fen", "") == "front", "stage cast records depth")
+
+	var player := StagePlayer.new()
+	player._camera = "push_in"
+	player._camera_t = 1.0
+	var pushed: Array = player._camera_values()
+	_expect(float(pushed[0]) > 1.0, "push_in zooms the backdrop")
+	player._camera = "pan_left"
+	player._camera_t = 1.0
+	var panned: Array = player._camera_values()
+	var pan_offset: Vector2 = panned[1]
+	_expect(pan_offset.x < 0.0, "pan_left slides the backdrop")
+	player._camera = "hold"
+	player._camera_t = 1.0
+	var held: Array = player._camera_values()
+	_expect(is_equal_approx(float(held[0]), 1.0), "hold keeps the camera still")
+	player.cast_portraits = {"ren": {"name": "Ren"}}
+	player._speaker = "ren"
+	_expect(player._speaker_label() == "REN", "stage speaker tag uses the display name")
+	player.free()
 
 
 func _remove_tree(path: String) -> void:

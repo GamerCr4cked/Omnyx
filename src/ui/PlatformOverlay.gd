@@ -51,6 +51,7 @@ var game_version := ""
 var settings_path := DEFAULT_SETTINGS_PATH
 var fullscreen := false
 var master_volume := 80
+var _sfx: OmnyxSfx
 var logo_visible := true:
 	set(value):
 		if logo_visible == value:
@@ -67,6 +68,13 @@ func _ready() -> void:
 	_apply_audio()
 	if fullscreen:
 		_apply_window_mode()
+	_sfx = OmnyxSfx.new()
+	add_child(_sfx)
+
+
+func _cue(id: String) -> void:
+	if _sfx != null:
+		_sfx.play(id)
 
 
 func set_game_info(title: String, version: String) -> void:
@@ -83,6 +91,7 @@ func open(page_id: String = "ROOT") -> void:
 	confirm_action = ""
 	hover_index = -1
 	fullscreen = _window_fullscreen()
+	_cue("chime")
 	queue_redraw()
 	opened.emit()
 
@@ -103,6 +112,7 @@ func close() -> void:
 	active = false
 	confirm_action = ""
 	hover_index = -1
+	_cue("cancel")
 	queue_redraw()
 	closed.emit()
 
@@ -146,6 +156,7 @@ func _move_selection(direction: int) -> void:
 		return
 	selected_index = wrapi(selected_index + direction, 0, count)
 	confirm_action = ""
+	_cue("move")
 	queue_redraw()
 
 
@@ -159,6 +170,7 @@ func _change_setting(direction: int) -> void:
 		master_volume = clampi(master_volume + direction * 10, 0, 100)
 		_apply_audio()
 		_save_settings()
+		_cue("move")
 		queue_redraw()
 
 
@@ -170,13 +182,16 @@ func _activate() -> void:
 	var item_id := str(item[0])
 	match item_id:
 		"resume":
+			_cue("confirm")
 			close()
 		"settings":
+			_cue("confirm")
 			page = "SETTINGS"
 			selected_index = 0
 			confirm_action = ""
 			queue_redraw()
 		"back":
+			_cue("cancel")
 			page = "ROOT"
 			selected_index = 1
 			confirm_action = ""
@@ -187,10 +202,12 @@ func _activate() -> void:
 			pass
 		"leave":
 			if _request_confirm("leave"):
+				_cue("confirm")
 				close()
 				leave_requested.emit()
 		"quit":
 			if _request_confirm("quit"):
+				_cue("confirm")
 				close()
 				quit_requested.emit()
 
@@ -198,6 +215,7 @@ func _activate() -> void:
 func _request_confirm(action_id: String) -> bool:
 	if confirm_action != action_id:
 		confirm_action = action_id
+		_cue("move")
 		queue_redraw()
 		return false
 	confirm_action = ""
@@ -207,11 +225,13 @@ func _request_confirm(action_id: String) -> bool:
 func _back() -> void:
 	if confirm_action != "":
 		confirm_action = ""
+		_cue("cancel")
 		queue_redraw()
 		return
 	if page == "SETTINGS":
 		page = "ROOT"
 		selected_index = 1
+		_cue("cancel")
 		queue_redraw()
 		return
 	close()
@@ -221,6 +241,7 @@ func _toggle_fullscreen() -> void:
 	fullscreen = not _window_fullscreen()
 	_apply_window_mode()
 	_save_settings()
+	_cue("confirm")
 	queue_redraw()
 
 
@@ -331,7 +352,7 @@ func _apply_audio() -> void:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 	if active:
 		_draw_menu(font)
 	elif logo_visible:

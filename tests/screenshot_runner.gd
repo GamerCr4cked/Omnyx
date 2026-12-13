@@ -7,8 +7,9 @@ extends SceneTree
 ##   godot --path . --rendering-driver opengl3 --script res://tests/screenshot_runner.gd
 ##
 ## Output (ignored): _shot_library.png, _shot_library_installed.png,
-## _shot_game.png, _shot_dialogue.png, _shot_quest.png, _shot_map.png,
-## _shot_settings.png, _shot_platform.png, _shot_platform_settings.png
+## _shot_game.png, _shot_hud.png, _shot_stage.png, _shot_stage_road.png,
+## _shot_dialogue.png, _shot_quest.png, _shot_map.png, _shot_settings.png,
+## _shot_platform.png, _shot_platform_settings.png
 
 const GAMES := "user://omnyx_screens/games"
 const SAVES := "user://omnyx_screens/saves"
@@ -53,6 +54,23 @@ func _run() -> void:
 
 		var runtime: OmnyxGameRuntime = main.runtime
 		runtime.stage_active = false
+		runtime.stage.active = false
+		runtime.stage.hide()
+		runtime.hud.visible = true
+		runtime.player.locked = false
+		runtime._refresh_objective()
+		await _frames(3)
+		await _capture("res://_shot_hud.png")
+		runtime._start_stage("camp_arc1")
+		await _frames(8)
+		await _capture("res://_shot_stage.png")
+		runtime._start_stage("exile_sequence")
+		await _frames(8)
+		await _capture("res://_shot_stage_road.png")
+		runtime.stage.active = false
+		runtime.stage.hide()
+		runtime.stage_active = false
+		runtime.hud.visible = true
 		runtime.player.locked = false
 		runtime._change_map("hollowbrook", 24, 23, "up")
 		runtime._world_interact()

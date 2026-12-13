@@ -178,14 +178,41 @@ Every launched game hosts the same Omnyx layer above it:
 World-agnostic systems used by every game:
 - Map rendering (2D now, 2.5D/HD-2D target)
 - Grid / free movement
-- Dialogue engine (`DialogueSession`, `DialogueBox`)
+- Dialogue engine (`DialogueSession`, `DialogueBox`) with a shared pixel font
 - Story director (ordered beats, flag/opened conditions, objectives)
-- Stage player (letterboxed cutscenes)
+- Stage player (layered backdrops, cast portraits, camera moves, letterbox)
 - Combat (turn-based, spell system)
+- Synthesized UI cues and a quiet ambience loop (no game audio assets needed)
 - Quest/Map/Settings screens (`Q`, `M`, `O`; `Backspace` closes)
 - Platform menu (Omnyx mark or `Esc`; pause, settings, leave, quit)
 - Save/load (slot-based, per-game)
 - Dream/Tether mechanics (Exile-specific but generic API)
+
+### Presentation
+
+Every surface draws with `OmnyxType.body()` — Silkscreen at `assets/fonts/silkscreen.ttf` (OFL, licence shipped beside it). Never reach for `ThemeDB.fallback_font` directly.
+
+`OmnyxAudio.stream(id)` synthesizes every cue at runtime, so games ship no audio files: `blip`, `move`, `confirm`, `cancel`, `chime`, `unlock`, `beat` and a looping `ambience`. `OmnyxSfx` is the per-node player pool that respects the Master bus volume set by the platform overlay.
+
+A stage document names the backdrop it plays over:
+
+```json
+"set": "camp_night"
+```
+
+and the `set` document paints the world:
+
+```json
+{
+  "sky": [42, 36, 56], "far": [59, 50, 69], "mid": [43, 48, 64],
+  "ground": [27, 32, 40], "foreground": [17, 21, 27],
+  "fire_x": 320, "particles": "embers"
+}
+```
+
+`cast` maps character ids to a depth band (`back`, `mid`, `front`); the stage player sizes and dims each portrait by band, lifts the focused speaker onto a soft floor glow, and plays `shots[].camera` (`push_in`, `pull_out`, `pan_left`, `pan_right`, `drift`, `fade`, `hold`) as the shot changes.
+
+The HUD objective card reads `objective_title`, `objective_text`, `objective_progress`, and `objective_done` / `objective_total` pips, all fed by the story director through `GameRuntime._refresh_objective()`.
 
 Nothing in runtime references "exile", "ren", "arc1", or any Exile flag.
 
@@ -214,7 +241,8 @@ Nothing in runtime references "exile", "ren", "arc1", or any Exile flag.
 9. **Launch integration** — done (`Main` → `OmnyxGameRuntime`; runtime owns no game ids)
 10. **Story wiring** — done (story director, NPC dialogue, sign/note dialogue, Quest/Map/Settings, Arc 1 flags and triggers)
 11. **Platform overlay** — done (Omnyx mark, `Esc`, pause, global settings, leave/quit)
-12. **Next**: content polish and the remaining Arc 1 presentation pass
+12. **Presentation pass** — done (pixel font, stage backdrops/camera/cast, HUD objective card, synthesized cues)
+13. **Next**: Arc 2 content and distribution polish
 
 ## Safety Rules
 

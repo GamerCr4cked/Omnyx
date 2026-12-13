@@ -288,7 +288,7 @@ func _adjust_scroll() -> void:
 func _draw() -> void:
 	if not active:
 		return
-	var font := ThemeDB.fallback_font
+	var font := OmnyxType.body()
 
 	draw_rect(Rect2(0, 0, size.x, size.y), INK)
 	draw_rect(PANEL, PANEL_BG)

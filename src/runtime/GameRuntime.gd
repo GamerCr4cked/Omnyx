@@ -31,6 +31,7 @@ var story: OmnyxStoryDirector
 var dream_overlay: ColorRect
 var fade: ColorRect
 var save_store: OmnyxSaveStore
+var sfx: OmnyxSfx
 
 var world_id := ""
 var save_namespace := ""
@@ -181,6 +182,11 @@ func _build_scene() -> void:
 	fade_layer.add_child(fade)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	sfx = OmnyxSfx.new()
+	sfx.name = "Sfx"
+	add_child(sfx)
+	sfx.start_ambience(-22.0)
+
 
 func _load_game() -> bool:
 	var data := save_store.load_slot(save_namespace, save_slot)
@@ -268,17 +274,35 @@ func _refresh_objective() -> void:
 	if hud == null:
 		return
 	if story_ready and not story.done:
+		hud.objective_title = story.current_title().to_upper()
 		hud.objective_text = story.current_objective().to_upper()
+		hud.objective_done = mini(story.index, story.total_beats())
+		hud.objective_total = story.total_beats()
+		hud.objective_progress = story.progress_text()
 	elif story_ready and story.done:
-		hud.objective_text = "ARC COMPLETE - THE ROAD CONTINUES"
+		hud.objective_title = "ARC COMPLETE"
+		hud.objective_text = "THE ROAD CONTINUES IN THE NEXT ARC."
+		hud.objective_done = story.total_beats()
+		hud.objective_total = story.total_beats()
+		hud.objective_progress = "COMPLETE"
 	elif map != null:
-		hud.objective_text = str(map.data.get("objective", "EXPLORE - INTERACT - REMEMBER"))
+		hud.objective_title = "OBJECTIVE"
+		hud.objective_text = str(map.data.get("objective", "EXPLORE - INTERACT - REMEMBER")).to_upper()
+		hud.objective_done = 0
+		hud.objective_total = 0
+		hud.objective_progress = ""
 	else:
+		hud.objective_title = "OBJECTIVE"
 		hud.objective_text = "EXPLORE - INTERACT - REMEMBER"
+		hud.objective_done = 0
+		hud.objective_total = 0
+		hud.objective_progress = ""
 
 
 func _on_beat_changed(_index: int, beat: Dictionary) -> void:
 	_refresh_objective()
+	if sfx != null:
+		sfx.play("beat")
 	if hud != null:
 		var title := str(beat.get("title", ""))
 		if title != "":
@@ -287,6 +311,8 @@ func _on_beat_changed(_index: int, beat: Dictionary) -> void:
 
 func _on_story_completed() -> void:
 	_refresh_objective()
+	if sfx != null:
+		sfx.play("unlock")
 	if hud != null:
 		hud.show_message("THE ARC IS COMPLETE.", 3.5)
 
@@ -609,6 +635,31 @@ func _portrait_for(sheet_path: String) -> Dictionary:
 	}
 
 
+## Portraits for the stage cast: every world character plus the playable lead.
+func _stage_portraits() -> Dictionary:
+	var result: Dictionary = {}
+	var character_ids: Array = world.manifest.get("characters", [])
+	for raw_id in character_ids:
+		var character_id := str(raw_id)
+		var character := world.load_character(character_id)
+		if character.is_empty():
+			continue
+		var sheet := world.resolve_asset(str(character.get("sprite", "")))
+		var portrait := _portrait_for(sheet)
+		if not portrait.is_empty():
+			portrait["name"] = str(character.get("name", character_id))
+			result[character_id] = portrait
+
+	var playable := str(world.manifest.get("playable", ""))
+	if playable != "":
+		var player_sheet := world.resolve_asset(str(world.manifest.get("player_sprite", "")))
+		var player_portrait := _portrait_for(player_sheet)
+		if not player_portrait.is_empty():
+			player_portrait["name"] = str(world.manifest.get("player_name", playable.capitalize()))
+			result[playable] = player_portrait
+	return result
+
+
 func _text_speed_value() -> float:
 	var speeds := [30.0, 58.0, 92.0]
 	return float(speeds[clampi(text_speed_index, 0, speeds.size() - 1)])
@@ -818,6 +869,11 @@ func _start_stage(stage_id: String) -> void:
 	var stage_data := world.load_stage(stage_id)
 	if stage_data.is_empty():
 		return
+	var set_id := str(stage_data.get("set", ""))
+	var backdrop: Dictionary = world.load_stage(set_id) if set_id != "" else {}
+	var cast_raw: Variant = stage_data.get("cast", {})
+	var cast_layout: Dictionary = cast_raw if cast_raw is Dictionary else {}
+	stage.set_stage_art(backdrop, cast_layout, _stage_portraits())
 	stage_active = true
 	hud.visible = false
 	player.locked = true
@@ -930,6 +986,8 @@ func _on_enemy_killed(enemy: OmnyxEnemy) -> void:
 	var message := str(events.get("message", ""))
 	if message != "":
 		hud.show_message(message, 4.0)
+	if sfx != null:
+		sfx.play("unlock")
 	if combat != null:
 		hud.spell_name = combat.spell_name()
 	_advance_story()
