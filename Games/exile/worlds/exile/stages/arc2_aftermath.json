@@ -1,0 +1,51 @@
+{
+  "id": "arc2_aftermath",
+  "title": "What the Town Saw",
+  "mode": "stage",
+  "set": "thornreach_dusk",
+  "cast": {
+    "ren": "front",
+    "perrin": "mid",
+    "fen": "mid",
+    "mira": "mid",
+    "ysolde": "back",
+    "bram": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "drift",
+      "text": "They come up into a square that has already heard. Windows are shut. The market is folding itself away."
+    },
+    {
+      "speaker": "perrin",
+      "focus": "perrin",
+      "camera": "hold",
+      "text": "The well in Hollowbrook is not the only thing that turned. Half of Thornreach woke with water in their dreams last night."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "pan_right",
+      "text": "They are afraid of us now. Good. Fear keeps distance."
+    },
+    {
+      "speaker": "bram",
+      "focus": "bram",
+      "camera": "push_in",
+      "text": "We leave before fear becomes a reason to keep us. South gate. Now."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "pull_out",
+      "text": "Nobody stops them. Nobody asks them to stay. That is its own kind of answer."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "arc2_aftermath_seen": true
+    }
+  }
+}

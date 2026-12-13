@@ -1,0 +1,49 @@
+{
+  "id": "chapel_descent",
+  "title": "The Sunken Chapel",
+  "mode": "stage",
+  "set": "chapel_dark",
+  "cast": {
+    "ren": "front",
+    "fen": "front",
+    "mira": "mid",
+    "ysolde": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "drift",
+      "text": "The stairwell goes down further than the square is wide. Water has found every step and made it its own."
+    },
+    {
+      "speaker": "ysolde",
+      "focus": "ysolde",
+      "camera": "hold",
+      "text": "The seal is older than the town above it. The priests did not abandon this place. Someone told them to leave."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "pan_left",
+      "text": "There are fresh marks in the silt. Boots. Not ours."
+    },
+    {
+      "speaker": "fen",
+      "focus": "fen",
+      "camera": "push_in",
+      "text": "One set going down. None coming back up."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "The water is warm. Somewhere ahead, a door that should be sealed is open."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "arc2_chapel_entered": true
+    }
+  }
+}

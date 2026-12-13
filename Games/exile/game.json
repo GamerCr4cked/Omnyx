@@ -1,7 +1,7 @@
 {
   "id": "exile",
   "title": "Exile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A village mage is accused of a curse he did not cast. The road out of Hollowbrook is only the beginning.",
   "author": "GamerCr4cked",
   "min_omnyx_version": "0.1.0",
@@ -10,5 +10,5 @@
   "entry_world": "exile",
   "save_schema_version": 1,
   "tags": ["story", "rpg", "singleplayer"],
-  "release_notes": "Initial playable slice: house, dream, road, wolf, bramble, camp arrival, accusation, and exile sequence."
+  "release_notes": "Arc II: The Seeded Rumor. Thornreach opens its south gate: the Lampside Inn, the market, the Sunken Chapel, and the agent who carried the accusation into Hollowbrook."
 }

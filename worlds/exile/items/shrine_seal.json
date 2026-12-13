@@ -1,0 +1,8 @@
+{
+  "id": "shrine_seal",
+  "name": "Hollowbrook shrine seal",
+  "stack_size": 1,
+  "kind": "key",
+  "consumable": false,
+  "description": "A palm-sized wax seal stamped with Hollowbrook's shrine mark. It was carried, not stolen."
+}

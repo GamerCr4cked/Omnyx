@@ -52,6 +52,8 @@ func _init() -> void:
 	_test_story_director()
 	_test_dialogue_session()
 	_test_arc1_content_wiring()
+	_test_arc2_story_chain()
+	_test_arc2_content_wiring()
 	_test_presentation_assets()
 	print("")
 	if failures == 0:
@@ -622,6 +624,161 @@ func _test_arc1_content_wiring() -> void:
 	var accusation := world.load_dialogue("accusation")
 	var on_complete: Dictionary = accusation.get("on_complete", {})
 	_expect(str(on_complete.get("stage", "")) == "exile_sequence", "accusation starts the exile sequence")
+
+
+func _test_arc2_story_chain() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var backwards: OmnyxStoryDirector = StoryScript.new()
+	_expect(backwards.setup(world, {"flags": {}, "opened": {}}), "arc1 story loads for the handoff")
+	_expect(backwards.has_next(), "arc1 hands off to a later story")
+	var step: Dictionary = backwards.next_step()
+	_expect(str(step.get("story", "")) == "arc2", "the handoff names arc2")
+	var target_map_id := str(step.get("map", ""))
+	var target_map: OmnyxMap = world.load_map(target_map_id)
+	_expect(target_map != null, "the handoff map exists")
+	if target_map != null:
+		_expect(
+			not target_map.blocked(int(step.get("x", 0)), int(step.get("y", 0))),
+			"the handoff position is walkable"
+		)
+	backwards.free()
+
+	var flags: Dictionary = {}
+	var opened: Dictionary = {}
+	var first: OmnyxStoryDirector = StoryScript.new()
+	first.setup(world, {"flags": flags, "opened": opened})
+	for flag in [
+		"intro_seen",
+		"examined_notes",
+		"examined_workbench",
+		"examined_window",
+		"dream_action_completed",
+		"accusation_resolved",
+		"exiled",
+		"wolf_fight_complete",
+		"camp_arrival_seen",
+		"camp_scene_seen",
+	]:
+		flags[flag] = true
+	opened["road"] = ["road_bramble"]
+	first.flags = flags
+	first.opened = opened
+	first.advance_if_complete()
+	_expect(first.done, "arc1 completes when its last flag is set")
+	_expect(bool(flags.get("arc1_complete", false)), "arc1 completion sets its closing flag")
+	first.free()
+
+	var arc2: OmnyxStoryDirector = StoryScript.new()
+	_expect(arc2.setup(world, {"flags": flags, "opened": opened}, "arc2"), "arc2 story loads")
+	_expect(arc2.id == "arc2", "arc2 reports its own id")
+	_expect(arc2.total_beats() == 8, "arc2 has eight beats")
+	_expect(str(arc2.current_beat().get("id", "")) == "arrival", "arc2 starts at the gate")
+
+	for flag in ["arc2_arrived", "arc2_room_secured", "arc2_job_taken", "arc2_chapel_entered"]:
+		arc2.flags[flag] = true
+		arc2.advance_if_complete()
+	_expect(str(arc2.current_beat().get("id", "")) == "correspondence", "arc2 reaches the chapel search")
+
+	arc2.flags["arc2_ledger_found"] = true
+	arc2.advance_if_complete()
+	_expect(str(arc2.current_beat().get("id", "")) == "correspondence", "one clue is not enough")
+	arc2.flags["arc2_seal_found"] = true
+	arc2.advance_if_complete()
+	_expect(str(arc2.current_beat().get("id", "")) == "hand", "both clues advance the search")
+
+	for flag in ["arc2_agent_defeated", "arc2_aftermath_seen"]:
+		arc2.flags[flag] = true
+		arc2.advance_if_complete()
+	_expect(str(arc2.current_beat().get("id", "")) == "close", "arc2 reaches the south gate")
+	arc2.flags["arc2_complete"] = true
+	arc2.advance_if_complete()
+	_expect(arc2.done, "arc2 completes after the closing stage")
+	_expect(int(arc2.flags.get("arc", 0)) == 3, "arc2 completion advances the arc counter")
+	_expect(not arc2.has_next(), "arc2 has no unbuilt handoff")
+	arc2.free()
+
+
+func _test_arc2_content_wiring() -> void:
+	var world: OmnyxWorld = WorldScript.open(WORLD_MANIFEST)
+	var map_ids := ["thornreach_gate", "thornreach_square", "thornreach_inn", "thornreach_market", "sunken_chapel"]
+	for map_id in map_ids:
+		var loaded: OmnyxMap = world.load_map(map_id)
+		_expect(loaded != null, "arc2 map loads: " + map_id)
+
+	var gate: OmnyxMap = world.load_map("thornreach_gate")
+	if gate != null:
+		var trigger: Variant = gate.object_by_id("gate_arrival")
+		_expect(trigger != null, "the gate arrival trigger is placed")
+		if trigger != null:
+			_expect(str(trigger.get("stage", "")) == "thornreach_arrival", "gate trigger names its stage")
+		var arrival := world.load_stage("thornreach_arrival")
+		var arrival_complete: Dictionary = arrival.get("on_complete", {})
+		var arrival_set: Dictionary = arrival_complete.get("set", {})
+		_expect(bool(arrival_set.get("arc2_arrived", false)), "arrival stage sets the first beat")
+
+	var square: OmnyxMap = world.load_map("thornreach_square")
+	if square != null:
+		var aftermath: Variant = square.object_by_id("square_aftermath")
+		_expect(aftermath != null, "the aftermath trigger is placed")
+		if aftermath != null:
+			var requires: Dictionary = aftermath.get("requires", {})
+			var required_flags: Dictionary = requires.get("flags", {})
+			_expect(
+				bool(required_flags.get("arc2_agent_defeated", false)),
+				"aftermath waits for the chapel fight"
+			)
+		var close: Variant = square.object_by_id("square_close")
+		_expect(close != null, "the closing trigger is placed")
+		if close != null:
+			var close_requires: Dictionary = close.get("requires", {})
+			var close_flags: Dictionary = close_requires.get("flags", {})
+			_expect(
+				bool(close_flags.get("arc2_aftermath_seen", false)),
+				"the closing stage waits for the square"
+			)
+
+	var inn: OmnyxMap = world.load_map("thornreach_inn")
+	if inn != null:
+		var perrin: Variant = inn.object_by_id("perrin_inn")
+		_expect(perrin != null, "Perrin is in the inn")
+		if perrin != null:
+			_expect(str(perrin.get("dialogue", "")) == "perrin_inn", "Perrin points at his dialogue")
+			_expect(not world.load_dialogue("perrin_inn").is_empty(), "Perrin's dialogue loads")
+
+	var market: OmnyxMap = world.load_map("thornreach_market")
+	if market != null:
+		var ilse: Variant = market.object_by_id("ilse_market")
+		_expect(ilse != null, "Ilse is in the market")
+		if ilse != null:
+			_expect(str(ilse.get("dialogue", "")) == "ilse_market", "Ilse points at her dialogue")
+			_expect(not world.load_dialogue("ilse_market").is_empty(), "Ilse's dialogue loads")
+
+	var chapel: OmnyxMap = world.load_map("sunken_chapel")
+	if chapel != null:
+		var ledger: Variant = chapel.object_by_id("chapel_ledger")
+		_expect(ledger != null, "the chapel ledger is placed")
+		if ledger != null:
+			_expect(str(ledger.get("item", "")) == "ledger", "ledger points at an item")
+			var ledger_set: Dictionary = ledger.get("set", {})
+			_expect(bool(ledger_set.get("arc2_ledger_found", false)), "ledger sets its clue flag")
+		var seal: Variant = chapel.object_by_id("chapel_seal")
+		_expect(seal != null, "the shrine seal is placed")
+		if seal != null:
+			_expect(str(seal.get("item", "")) == "shrine_seal", "seal points at an item")
+		var west: Variant = chapel.object_by_id("chapel_bramble_west")
+		_expect(west != null and str(west.get("tag", "")) == "bramble", "the west clue is sealed by bramble")
+		var hand: Variant = chapel.object_by_id("chapel_hand")
+		_expect(hand != null, "the Warden's Hand is placed at the altar")
+		if hand != null:
+			_expect(str(hand.get("enemy", "")) == "wardens_hand", "the boss points at its enemy file")
+			var hand_events: Dictionary = hand.get("on_defeat", {})
+			var events: Dictionary = hand_events.get("set", {})
+			_expect(bool(events.get("arc2_agent_defeated", false)), "the boss sets the defeat flag")
+
+	var arc2_quest := world.read_json(world.root_dir.path_join("quests").path_join("arc2_main.json"))
+	_expect(str(arc2_quest.get("id", "")) == "arc2_main", "arc2 quest loads")
+	var quest_steps: Array = arc2_quest.get("steps", [])
+	_expect(quest_steps.size() == 8, "arc2 quest tracks all eight beats")
 
 
 func _test_presentation_assets() -> void:

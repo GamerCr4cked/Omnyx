@@ -1,0 +1,57 @@
+{
+  "id": "thornreach_arrival",
+  "title": "A Town That Does Not Care",
+  "mode": "stage",
+  "set": "thornreach_dusk",
+  "cast": {
+    "ren": "front",
+    "fen": "front",
+    "mira": "mid",
+    "ysolde": "mid",
+    "bram": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "drift",
+      "text": "The south gate of Thornreach does not ask their names. It takes a copper toll and opens like a business."
+    },
+    {
+      "speaker": "fen",
+      "focus": "fen",
+      "camera": "hold",
+      "text": "No guards on the wall. Plenty of eyes in the windows, though."
+    },
+    {
+      "speaker": "mira",
+      "focus": "mira",
+      "camera": "pan_right",
+      "text": "Nobody has called us criminals since we crossed the border. I could get used to that."
+    },
+    {
+      "speaker": "ysolde",
+      "focus": "ysolde",
+      "camera": "push_in",
+      "text": "They are not looking at us like criminals. They are looking at us like customers. Do not mistake it for kindness."
+    },
+    {
+      "speaker": "bram",
+      "focus": "bram",
+      "camera": "pull_out",
+      "text": "Hoods up. Coin counted. We find a roof before anyone finds a reason to remember us."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "The gate closes behind them, and Thornreach goes on selling."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "arc2_arrived": true,
+      "arc2_gate_seen": true
+    }
+  }
+}

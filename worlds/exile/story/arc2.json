@@ -1,0 +1,93 @@
+{
+  "id": "arc2",
+  "title": "Arc II — The Seeded Rumor",
+  "beats": [
+    {
+      "id": "arrival",
+      "title": "A Town That Does Not Care",
+      "objective": "Enter Thornreach through the south gate.",
+      "complete_if": {
+        "flags": {
+          "arc2_arrived": true
+        }
+      }
+    },
+    {
+      "id": "roof",
+      "title": "A Roof and a Reason",
+      "objective": "Take a room at the Lampside Inn.",
+      "complete_if": {
+        "flags": {
+          "arc2_room_secured": true
+        }
+      }
+    },
+    {
+      "id": "work",
+      "title": "Work for Strangers",
+      "objective": "Find paying work in the market.",
+      "complete_if": {
+        "flags": {
+          "arc2_job_taken": true
+        }
+      }
+    },
+    {
+      "id": "descend",
+      "title": "The Sunken Chapel",
+      "objective": "Go down through the chapel stairwell in the square.",
+      "complete_if": {
+        "flags": {
+          "arc2_chapel_entered": true
+        }
+      }
+    },
+    {
+      "id": "correspondence",
+      "title": "What Was Delivered",
+      "objective": "Search the chapel: the ledger behind the bramble, and the shrine seal.",
+      "complete_if": {
+        "flags": {
+          "arc2_ledger_found": true,
+          "arc2_seal_found": true
+        }
+      }
+    },
+    {
+      "id": "hand",
+      "title": "The Warden's Hand",
+      "objective": "Face the agent who carried the rumor into Hollowbrook.",
+      "complete_if": {
+        "flags": {
+          "arc2_agent_defeated": true
+        }
+      }
+    },
+    {
+      "id": "aftermath",
+      "title": "What the Town Saw",
+      "objective": "Return to the square and let Thornreach see you.",
+      "complete_if": {
+        "flags": {
+          "arc2_aftermath_seen": true
+        }
+      }
+    },
+    {
+      "id": "close",
+      "title": "The Road to Thornfield",
+      "objective": "Leave Thornreach by the south gate.",
+      "complete_if": {
+        "flags": {
+          "arc2_complete": true
+        }
+      },
+      "on_complete": {
+        "set": {
+          "arc2_closed": true,
+          "arc": 3
+        }
+      }
+    }
+  ]
+}

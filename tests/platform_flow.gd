@@ -58,7 +58,11 @@ func _run() -> void:
 	if pkg == null:
 		_exit()
 		return
-	_check(pkg.get_version() == "0.1.0", "installed version comes from game.json")
+	var source_manifest: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://Games/exile/game.json")
+	) as Dictionary
+	var expected_version := str(source_manifest.get("version", ""))
+	_check(pkg.get_version() == expected_version, "installed version comes from game.json")
 	_check(pkg.get_entry_world() == "exile", "package entry world is exile")
 
 	var world := OmnyxWorld.open_from_package(pkg, pkg.get_entry_world())
@@ -129,12 +133,95 @@ func _run() -> void:
 	runtime.menu._process(0.0)
 	Input.action_release("menu_close")
 	_check(not runtime.menu.active and not runtime.player.locked, "Backspace closes the in-game menu")
+
+	# Finish Arc 1 and cross the handoff into Arc 2.
+	for flag in [
+		"examined_notes",
+		"examined_workbench",
+		"examined_window",
+		"dream_action_completed",
+		"accusation_resolved",
+		"exiled",
+		"wolf_fight_complete",
+		"camp_arrival_seen",
+		"camp_scene_seen",
+	]:
+		runtime.flags[flag] = true
+	runtime.opened["road"] = ["road_bramble"]
+	runtime._advance_story()
+	_check(runtime.story.done, "arc1 completes when its last flag is set")
+	_check(runtime.story.has_next(), "arc1 hands off to arc2")
+	runtime._enter_next_story(runtime.story.next_step())
+	_check(runtime.story.id == "arc2", "runtime swaps to the arc2 story")
+	_check(runtime.map_id == "thornreach_gate", "runtime moves to the next arc map")
+	_check(runtime.story.index == 0, "arc2 starts on its first beat")
+	_check(
+		runtime.hud.objective_text == runtime.story.current_objective().to_upper(),
+		"HUD follows the arc handoff"
+	)
+
+	# Conditional triggers stay dormant until their required flag is set.
+	runtime._change_map("thornreach_square", 48, 34, "up")
+	runtime._check_triggers(Vector2i(48, 34))
+	_check(not runtime.stage_active, "conditional trigger waits for its flag")
+	runtime.flags["arc2_agent_defeated"] = true
+	runtime._check_triggers(Vector2i(48, 34))
+	_check(runtime.stage_active, "conditional trigger fires once its flag is set")
+	runtime.stage_active = false
+	runtime.stage.active = false
+	runtime.stage.hide()
+	runtime.hud.visible = true
+	runtime.player.locked = false
+
+	for flag in [
+		"arc2_arrived",
+		"arc2_room_secured",
+		"arc2_job_taken",
+		"arc2_chapel_entered",
+		"arc2_ledger_found",
+		"arc2_seal_found",
+		"arc2_agent_defeated",
+		"arc2_aftermath_seen",
+	]:
+		runtime.flags[flag] = true
+	runtime._advance_story()
+	_check(not runtime.story.done, "arc2 waits for the closing gate")
+	runtime.flags["arc2_complete"] = true
+	runtime._advance_story()
+	_check(runtime.story.done, "arc2 completes at the south gate")
+	_check(int(runtime.flags.get("arc", 0)) == 3, "arc2 advances the arc counter")
+
+	var typed_save := OmnyxSaveStore.new(TEST_SAVES).load_slot("exile", 1)
+	_check(str(typed_save.get("story", "")) == "arc2", "the save records the active story")
 	runtime.queue_free()
+	await process_frame
+
+	# A save from before story chaining ended Arc 1 with no active story id.
+	# Loading it must roll forward into Arc 2 instead of freezing at ARC COMPLETE.
+	var store := OmnyxSaveStore.new(TEST_SAVES)
+	var legacy: Dictionary = store.load_slot("exile", 1)
+	legacy.erase("story")
+	legacy["story_index"] = 9
+	legacy["map"] = "camp"
+	legacy["x"] = 15
+	legacy["y"] = 12
+	legacy["flags"] = {"arc1_complete": true, "arc": 2}
+	_check(store.save("exile", 1, legacy), "a legacy Arc 1 save can be written")
+	var legacy_runtime := OmnyxGameRuntime.new()
+	root.add_child(legacy_runtime)
+	legacy_runtime.setup(pkg, world, TEST_SAVES, 1)
+	legacy_runtime.start()
+	await process_frame
+	_check(legacy_runtime.story.id == "arc2", "a finished Arc 1 save rolls into Arc 2")
+	_check(legacy_runtime.map_id == "thornreach_gate", "the legacy save lands at the new gate")
+	_check(legacy_runtime.story.index == 0, "the legacy handoff starts Arc 2 from the top")
+	legacy_runtime.queue_free()
+	await process_frame
 	await process_frame
 
 	var overlay := OmnyxPlatformOverlay.new()
 	overlay.settings_path = TEST_CONFIG.path_join("overlay_settings.cfg")
-	overlay.set_game_info("Exile", "0.1.0")
+	overlay.set_game_info("Exile", "0.2.0")
 	root.add_child(overlay)
 	overlay.size = Vector2(640, 360)
 	var logo := overlay._logo_rect()

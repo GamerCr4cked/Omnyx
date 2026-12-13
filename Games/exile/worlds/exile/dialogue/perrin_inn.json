@@ -1,0 +1,68 @@
+{
+  "id": "perrin_inn",
+  "on_complete": {
+    "set": {
+      "arc2_room_secured": true
+    }
+  },
+  "lines": [
+    {
+      "speaker": "narrator",
+      "text": "The Lampside Inn smells of wet wool and cheap tallow. Perrin keeps wiping the same clean spot on the counter."
+    },
+    {
+      "speaker": "perrin",
+      "text": "Five copper for a bed. Two more and I pretend not to hear you leave before dawn."
+    },
+    {
+      "speaker": "ren",
+      "text": "We have coin enough for one night. Maybe two."
+    },
+    {
+      "speaker": "perrin",
+      "text": "Then take the room at the back. The window sticks. The lock does not.",
+      "set": {
+        "arc2_room_secured": true
+      }
+    },
+    {
+      "speaker": "fen",
+      "text": "One door in, one window out. I have slept in worse."
+    },
+    {
+      "speaker": "ysolde",
+      "text": "Ask him what the town is saying about Hollowbrook. Quietly."
+    },
+    {
+      "speaker": "perrin",
+      "text": "Thornreach does not care who you are. That is the good news. It also means nobody here will warn you before they sell you.",
+      "if": {
+        "not_flags": {
+          "arc2_job_taken": true
+        }
+      }
+    },
+    {
+      "speaker": "perrin",
+      "text": "Ilse in the market pays for steady hands. The chapel stairwell has been sweating since the last rain. She will tell you the rest.",
+      "if": {
+        "not_flags": {
+          "arc2_job_taken": true
+        }
+      }
+    },
+    {
+      "speaker": "perrin",
+      "text": "You came back up. Sit down before you tell me what you found down there.",
+      "if": {
+        "flags": {
+          "arc2_agent_defeated": true
+        }
+      }
+    },
+    {
+      "speaker": "narrator",
+      "text": "The room is small and warm. For the first time since Hollowbrook, the lock on the door is on your side."
+    }
+  ]
+}

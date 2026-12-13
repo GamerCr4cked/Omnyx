@@ -9,7 +9,8 @@ extends SceneTree
 ## Output (ignored): _shot_library.png, _shot_library_installed.png,
 ## _shot_game.png, _shot_hud.png, _shot_stage.png, _shot_stage_road.png,
 ## _shot_dialogue.png, _shot_quest.png, _shot_map.png, _shot_settings.png,
-## _shot_platform.png, _shot_platform_settings.png
+## _shot_platform.png, _shot_platform_settings.png, _shot_thornreach_gate.png,
+## _shot_thornreach.png, _shot_inn.png, _shot_chapel.png, _shot_chapel_stage.png
 
 const GAMES := "user://omnyx_screens/games"
 const SAVES := "user://omnyx_screens/saves"
@@ -104,6 +105,29 @@ func _run() -> void:
 		await _frames(3)
 		await _capture("res://_shot_platform_settings.png")
 		main.platform_overlay.close()
+
+		# Arc 2 content: the Thornreach gate, square, and a chapel stage.
+		runtime._enter_next_story({
+			"story": "arc2",
+			"map": "thornreach_gate",
+			"x": 19,
+			"y": 18,
+			"facing": "up",
+		})
+		await _frames(8)
+		await _capture("res://_shot_thornreach_gate.png")
+		runtime._change_map("thornreach_square", 30, 22, "up")
+		await _frames(8)
+		await _capture("res://_shot_thornreach.png")
+		runtime._change_map("thornreach_inn", 10, 11, "up")
+		await _frames(8)
+		await _capture("res://_shot_inn.png")
+		runtime._change_map("sunken_chapel", 22, 25, "up")
+		await _frames(8)
+		await _capture("res://_shot_chapel.png")
+		runtime._start_stage("warden_confrontation")
+		await _frames(8)
+		await _capture("res://_shot_chapel_stage.png")
 
 	print("SCREENS OK")
 	quit(0)

@@ -101,5 +101,15 @@
         }
       }
     }
-  ]
+  ],
+  "next": {
+    "story": "arc2",
+    "set": {
+      "arc2_started": true
+    },
+    "map": "thornreach_gate",
+    "x": 19,
+    "y": 18,
+    "facing": "up"
+  }
 }
