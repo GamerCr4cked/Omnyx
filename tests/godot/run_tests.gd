@@ -835,7 +835,7 @@ func _test_distribution_rules() -> void:
 	# project.godot versions the Godot platform. They must not drift by major/minor.
 	_expect(declared != "", "project.godot declares a platform version")
 	_expect(_major_minor(declared) == _major_minor(version_file), "platform and VERSION agree on major.minor")
-	_expect(library.host_version() == version_file, "library exposes the host version")
+	_expect(library.host_version() == declared, "library exposes the Godot host version")
 	library.free()
 
 	var newer := OmnyxPackage.new()
