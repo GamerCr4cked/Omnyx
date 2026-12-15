@@ -3,7 +3,7 @@ extends SceneTree
 ## Headless spec tests for the Godot migration slice.
 ##
 ## Run with:
-##   godot --headless --path . --script res://tests/run_tests.gd
+##   godot --headless --path . --script res://tests/godot/run_tests.gd
 ##
 ## These are parity tests, not engine tests: they assert the same world data and
 ## Dream/Tether rules the Python suite already covers.

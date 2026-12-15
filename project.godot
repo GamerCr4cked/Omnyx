@@ -1,13 +1,13 @@
-; Omnyx Godot runtime.
-; The Python build in the repository root remains the reference implementation
-; while the migration branch proves the engine slice.
+; Omnyx desktop platform — Godot host and shared game runtime.
+; The Python/pygame implementation remains a compatibility build until the
+; Godot Windows release pipeline replaces it.
 config_version=5
 
 [application]
 
 config/name="Omnyx"
 config/version="0.1.3"
-config/description="Omnyx game platform - Godot runtime (migration branch)."
+config/description="Omnyx desktop game platform."
 run/main_scene="res://src/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
