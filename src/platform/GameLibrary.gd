@@ -9,6 +9,10 @@ extends Node
 
 const CATALOGUE_PATH := "res://catalogue.json"
 
+## Feeds are cheap to re-read, but the library retries on every open. Throttle
+## so holding the library open does not hammer the network.
+const FEED_CHECK_INTERVAL_MS := 120000
+
 ## Overridable so tests (and future portable installs) can use isolated folders.
 var games_dir := "user://games"
 var saves_dir := "user://saves"
@@ -21,9 +25,19 @@ signal install_finished(game_id: String, success: bool, error: String)
 signal update_started(game_id: String)
 signal update_available(game_id: String, latest_version: String)
 signal update_finished(game_id: String, success: bool, error: String)
+## Human-readable stage of the current job ("DOWNLOADING", "VERIFYING", ...).
+signal job_phase(game_id: String, phase: String)
+## Coarse progress across the whole job, not a fake download percentage.
+signal job_progress(game_id: String, progress: float)
 
 var installed: Array[OmnyxPackage] = []
 var catalogue: Dictionary = {}
+## game_id -> feed dictionary for a newer release that is not installed yet.
+var pending_updates: Dictionary = {}
+
+var _job_active := false
+var _active_is_update := false
+var _last_feed_check_ms := -1
 
 
 func _ready() -> void:
@@ -31,6 +45,7 @@ func _ready() -> void:
 
 
 func refresh() -> void:
+	_recover_interrupted_installs()
 	installed.clear()
 	var dir := DirAccess.open(games_dir)
 	if dir == null:
@@ -53,6 +68,7 @@ func refresh() -> void:
 				installed.append(pkg)
 		entry = dir.get_next()
 	dir.list_dir_end()
+	_prune_pending_updates()
 	library_refreshed.emit()
 
 
@@ -79,6 +95,28 @@ func is_installed(game_id: String) -> bool:
 	return get_installed(game_id) != null
 
 
+## The platform version declared in project.godot. Games may require a minimum.
+func host_version() -> String:
+	var declared := str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	return declared if declared != "" else "0.0.0"
+
+
+## Empty when the package can run on this build, otherwise the reason it cannot.
+func compatibility_note(pkg: OmnyxPackage) -> String:
+	if pkg == null:
+		return "Package is missing"
+	var required := pkg.get_min_omnyx_version().strip_edges()
+	if required == "":
+		return ""
+	if _version_compare(host_version(), required) < 0:
+		return "Requires Omnyx %s (this build is %s)" % [required, host_version()]
+	return ""
+
+
+func is_compatible(pkg: OmnyxPackage) -> bool:
+	return compatibility_note(pkg) == ""
+
+
 func get_catalogue_entry(game_id: String) -> Dictionary:
 	var games: Array = catalogue.get("games", [])
 	for raw_entry in games:
@@ -98,7 +136,11 @@ func get_local_source(game_id: String) -> String:
 	return source
 
 
-func check_updates() -> void:
+func check_updates(force: bool = false) -> void:
+	var now := Time.get_ticks_msec()
+	if not force and _last_feed_check_ms >= 0 and now - _last_feed_check_ms < FEED_CHECK_INTERVAL_MS:
+		return
+	_last_feed_check_ms = now
 	for pkg in installed:
 		var entry := get_catalogue_entry(pkg.get_id())
 		if entry.is_empty():
@@ -118,8 +160,60 @@ func _check_single_update(game_id: String, current_version: String, feed_url: St
 	var feed: Dictionary = parsed
 	var latest := str(feed.get("version", ""))
 	if latest == "" or _version_compare(latest, current_version) <= 0:
+		pending_updates.erase(game_id)
 		return
+	pending_updates[game_id] = feed
 	update_available.emit(game_id, latest)
+
+
+## The feed entry describing an available newer release, or {} when up to date.
+func get_pending_update(game_id: String) -> Dictionary:
+	var feed: Dictionary = pending_updates.get(game_id, {})
+	return feed
+
+
+func pending_update_version(game_id: String) -> String:
+	return str(get_pending_update(game_id).get("version", ""))
+
+
+func clear_pending_update(game_id: String) -> void:
+	pending_updates.erase(game_id)
+
+
+func _prune_pending_updates() -> void:
+	for game_id in pending_updates.keys():
+		if not is_installed(str(game_id)):
+			pending_updates.erase(game_id)
+
+
+## A crash between "move old install to .backup" and "move new install into
+## place" would hide a working game. Restore it on the next refresh.
+func _recover_interrupted_installs() -> void:
+	if _job_active:
+		return
+	var dir := DirAccess.open(games_dir)
+	if dir == null:
+		return
+	var names: Array[String] = []
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		names.append(entry)
+		entry = dir.get_next()
+	dir.list_dir_end()
+
+	for name in names:
+		var full := games_dir.path_join(name)
+		if name.ends_with(".backup"):
+			var target := games_dir.path_join(name.trim_suffix(".backup"))
+			if DirAccess.dir_exists_absolute(target):
+				_remove_tree(full)
+			else:
+				DirAccess.rename_absolute(full, target)
+		elif name.ends_with(".new"):
+			_remove_tree(full)
+		elif name.ends_with(".tmp.zip"):
+			DirAccess.remove_absolute(full)
 
 
 func install_game(game_id: String) -> void:
@@ -147,9 +241,10 @@ func _start_job(game_id: String, is_update: bool) -> void:
 		return
 
 	_finish_start(game_id, is_update)
+	_set_phase(game_id, "CHECKING FEED", 0.05)
 	var text: String = await _read_feed(feed_url)
 	if text == "":
-		_finish(game_id, is_update, false, "Feed request failed")
+		_finish(game_id, is_update, false, "Could not reach the game feed")
 		return
 	var parsed: Variant = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
@@ -163,26 +258,47 @@ func _start_job(game_id: String, is_update: bool) -> void:
 		_finish(game_id, is_update, false, "Feed missing url/version")
 		return
 
+	var required := str(feed.get("min_omnyx_version", "")).strip_edges()
+	if required != "" and _version_compare(host_version(), required) < 0:
+		_finish(
+			game_id,
+			is_update,
+			false,
+			"Requires Omnyx %s (this build is %s)" % [required, host_version()]
+		)
+		return
+
+	if expected_sha == "" and _is_remote(download_url):
+		push_warning("GameLibrary: feed for '%s' publishes no SHA-256" % game_id)
+
+	var size := int(feed.get("size", 0))
+	var size_text := " (%.1f MB)" % (float(size) / 1048576.0) if size > 0 else ""
+	_set_phase(game_id, "DOWNLOADING" + size_text, 0.2)
+
 	var bytes: PackedByteArray = await _read_feed_bytes(download_url)
 	if bytes.is_empty():
 		_finish(game_id, is_update, false, "Download failed")
 		return
+
 	if expected_sha != "":
+		_set_phase(game_id, "VERIFYING CHECKSUM", 0.6)
 		var actual := _sha256_hex(bytes)
 		if actual.to_lower() != expected_sha.to_lower():
-			_finish(game_id, is_update, false, "SHA256 mismatch")
+			_finish(game_id, is_update, false, "SHA-256 mismatch")
 			return
 
+	_set_phase(game_id, "UNPACKING", 0.75)
 	_install_from_zip(game_id, bytes, is_update)
 
 
 func _install_from_folder(game_id: String, source: String, is_update: bool) -> void:
+	_set_phase(game_id, "COPYING FILES", 0.3)
 	DirAccess.make_dir_recursive_absolute(games_dir)
 	var staging := games_dir.path_join(game_id + ".new")
-	DirAccess.remove_absolute(staging)
+	_remove_tree(staging)
 	DirAccess.make_dir_recursive_absolute(staging)
 	if not _copy_tree(source, staging):
-		DirAccess.remove_absolute(staging)
+		_remove_tree(staging)
 		_finish(game_id, is_update, false, "Copy failed")
 		return
 	_finalize(game_id, staging, is_update)
@@ -199,28 +315,29 @@ func _install_from_zip(game_id: String, bytes: PackedByteArray, is_update: bool)
 	file.close()
 
 	var staging := games_dir.path_join(game_id + ".new")
-	DirAccess.remove_absolute(staging)
+	_remove_tree(staging)
 	DirAccess.make_dir_recursive_absolute(staging)
-	if not _extract_zip(zip_path, staging):
-		DirAccess.remove_absolute(zip_path)
-		DirAccess.remove_absolute(staging)
-		_finish(game_id, is_update, false, "Unzip failed")
-		return
+	var extract_error := _extract_zip(zip_path, staging)
 	DirAccess.remove_absolute(zip_path)
+	if extract_error != "":
+		_remove_tree(staging)
+		_finish(game_id, is_update, false, extract_error)
+		return
 	_finalize(game_id, staging, is_update)
 
 
 func _finalize(game_id: String, staging: String, is_update: bool) -> void:
+	_set_phase(game_id, "INSTALLING", 0.9)
 	var package_root := _find_package_root(staging)
 	if package_root == "":
-		DirAccess.remove_absolute(staging)
+		_remove_tree(staging)
 		_finish(game_id, is_update, false, "Missing game.json in package")
 		return
 
 	var manifest_text := _read_text(package_root.path_join("game.json"))
 	var parsed: Variant = JSON.parse_string(manifest_text)
 	if typeof(parsed) != TYPE_DICTIONARY or str((parsed as Dictionary).get("id", "")) != game_id:
-		DirAccess.remove_absolute(staging)
+		_remove_tree(staging)
 		_finish(game_id, is_update, false, "Package id mismatch")
 		return
 
@@ -231,20 +348,23 @@ func _finalize(game_id: String, staging: String, is_update: bool) -> void:
 	if DirAccess.dir_exists_absolute(target):
 		replace_error = DirAccess.rename_absolute(target, backup)
 	if replace_error != OK:
-		DirAccess.remove_absolute(staging)
+		_remove_tree(staging)
 		_finish(game_id, is_update, false, "Cannot replace existing install (%s)" % error_string(replace_error))
 		return
 	var move_error := DirAccess.rename_absolute(package_root, target)
 	if move_error != OK:
 		if DirAccess.dir_exists_absolute(backup):
 			DirAccess.rename_absolute(backup, target)
-		DirAccess.remove_absolute(staging)
+		_remove_tree(staging)
 		_finish(game_id, is_update, false, "Cannot move package into place (%s)" % error_string(move_error))
 		return
 
 	_remove_tree(staging)
 	_remove_tree(backup)
+	_job_active = false
+	pending_updates.erase(game_id)
 	refresh()
+	_set_phase(game_id, "READY", 1.0)
 	_finish(game_id, is_update, true, "")
 
 
@@ -269,11 +389,20 @@ func _find_package_root(staging: String) -> String:
 	return ""
 
 
-func _extract_zip(zip_path: String, destination: String) -> bool:
+## Returns "" on success, or a player-facing failure reason.
+func _extract_zip(zip_path: String, destination: String) -> String:
 	var zip := ZIPReader.new()
 	if zip.open(zip_path) != OK:
-		return false
+		return "Archive could not be opened"
 	var names := zip.get_files()
+	# A package is game data, not a file dump. Refuse absurd archives outright.
+	if names.size() > 20000:
+		zip.close()
+		return "Archive has too many files"
+	for name in names:
+		if not _is_safe_archive_entry(name):
+			zip.close()
+			return "Archive contains an unsafe path"
 	for name in names:
 		var out_path := destination.path_join(name)
 		if name.ends_with("/"):
@@ -284,10 +413,25 @@ func _extract_zip(zip_path: String, destination: String) -> bool:
 		var file := FileAccess.open(out_path, FileAccess.WRITE)
 		if file == null:
 			zip.close()
-			return false
+			return "Archive could not be written to disk"
 		file.store_buffer(data)
 		file.close()
 	zip.close()
+	return ""
+
+
+## Archive entries are untrusted: no absolute paths, drive letters or "..".
+func _is_safe_archive_entry(name: String) -> bool:
+	if name.strip_edges() == "":
+		return false
+	if name.begins_with("/") or name.begins_with("\\"):
+		return false
+	var normalised := name.replace("\\", "/")
+	if normalised.length() >= 2 and normalised.substr(1, 1) == ":":
+		return false
+	for part in normalised.split("/"):
+		if part == "..":
+			return false
 	return true
 
 
@@ -376,7 +520,16 @@ func _remove_empty_dir(path: String) -> bool:
 	return DirAccess.remove_absolute(path) == OK
 
 
+func _set_phase(game_id: String, phase: String, progress: float) -> void:
+	job_phase.emit(game_id, phase)
+	job_progress.emit(game_id, progress)
+	if not _active_is_update:
+		install_progress.emit(game_id, progress)
+
+
 func _finish_start(game_id: String, is_update: bool) -> void:
+	_job_active = true
+	_active_is_update = is_update
 	if is_update:
 		update_started.emit(game_id)
 	else:
@@ -385,6 +538,8 @@ func _finish_start(game_id: String, is_update: bool) -> void:
 
 
 func _finish(game_id: String, is_update: bool, success: bool, error: String) -> void:
+	_job_active = false
+	_active_is_update = false
 	if is_update:
 		update_finished.emit(game_id, success, error)
 	else:

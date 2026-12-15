@@ -7,6 +7,7 @@ extends SceneTree
 ##   godot --path . --rendering-driver opengl3 --script res://tests/screenshot_runner.gd
 ##
 ## Output (ignored): _shot_library.png, _shot_library_installed.png,
+## _shot_library_update.png, _shot_library_actions.png, _shot_library_busy.png,
 ## _shot_game.png, _shot_hud.png, _shot_stage.png, _shot_stage_road.png,
 ## _shot_dialogue.png, _shot_quest.png, _shot_map.png, _shot_settings.png,
 ## _shot_platform.png, _shot_platform_settings.png, _shot_thornreach_gate.png,
@@ -47,6 +48,33 @@ func _run() -> void:
 
 	var pkg: OmnyxPackage = main.library.get_installed("exile")
 	_expect(pkg != null, "installed exile is discoverable")
+
+	# Distribution chrome: pending-update badge, release notes and job progress.
+	if pkg != null:
+		main.library.pending_updates["exile"] = {
+			"version": "0.2.0",
+			"notes": "Arc II: The Seeded Rumor. Thornreach opens its south gate: the Lampside Inn, the market, the Sunken Chapel, and the agent who carried the accusation into Hollowbrook.",
+		}
+		main.library_ui.queue_redraw()
+		await _frames(3)
+		await _capture("res://_shot_library_update.png")
+
+		main.library_ui._action_pkg = pkg
+		main.library_ui._action_index = 1
+		main.library_ui._actions_open = true
+		await _frames(3)
+		await _capture("res://_shot_library_actions.png")
+		main.library_ui._actions_open = false
+
+		main.library_ui._busy = true
+		main.library_ui._busy_text = "UPDATING EXILE"
+		main.library_ui._busy_phase = "DOWNLOADING (1.2 MB)"
+		main.library_ui._busy_progress = 0.42
+		await _frames(2)
+		await _capture("res://_shot_library_busy.png")
+		main.library_ui._busy = false
+		main.library.pending_updates.erase("exile")
+
 	if pkg != null:
 		main._launch_game(pkg)
 		await _frames(30)

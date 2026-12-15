@@ -79,6 +79,13 @@ func _launch_game(pkg: OmnyxPackage) -> void:
 	if pkg == null or not pkg.is_valid():
 		return
 
+	var incompatible := library.compatibility_note(pkg)
+	if incompatible != "":
+		if library_ui != null:
+			library_ui.open()
+			library_ui.show_notice(incompatible)
+		return
+
 	_return_to_library(false)
 	current_game = pkg
 	launching = true

@@ -10,6 +10,8 @@ const TEST_SAVES := "user://saves_test"
 const TEST_CONFIG := "user://config_test"
 const TEST_ZIP := "user://test_exile.zip"
 const TEST_FEED := "user://test_exile_feed.json"
+const TEST_EVIL_ZIP := "user://test_evil.zip"
+const TEST_EVIL_FEED := "user://test_evil_feed.json"
 const SOURCE_DIR := "res://Games/exile"
 
 var _checks := 0
@@ -45,12 +47,23 @@ func _run() -> void:
 	})
 	library.catalogue = {"games": [{"id": "exile", "feed": TEST_FEED}]}
 
+	var phases: Array[String] = []
+	var progress: Array[float] = []
+	library.job_phase.connect(func(_id: String, phase: String) -> void: phases.append(phase))
+	library.job_progress.connect(func(_id: String, value: float) -> void: progress.append(value))
+
 	var install := _watch(library.install_finished)
 	library.install_game("exile")
 	await _wait(install)
 	var install_result: Array = install["result"]
 	_check(bool(install_result[1]), "install succeeds")
 	_check(str(install_result[2]) == "", "install reports no error: " + str(install_result[2]))
+	_check(phases.has("VERIFYING CHECKSUM"), "install reports the checksum phase")
+	_check(phases.has("INSTALLING"), "install reports the install phase")
+	_check(
+		not progress.is_empty() and is_equal_approx(progress[progress.size() - 1], 1.0),
+		"install reports completion progress"
+	)
 
 	library.refresh()
 	var pkg := library.get_installed("exile")
@@ -64,6 +77,21 @@ func _run() -> void:
 	var expected_version := str(source_manifest.get("version", ""))
 	_check(pkg.get_version() == expected_version, "installed version comes from game.json")
 	_check(pkg.get_entry_world() == "exile", "package entry world is exile")
+
+	var declared_version := str(ProjectSettings.get_setting("application/config/version", ""))
+	var version_file := FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	_check(version_file != "", "the VERSION file is readable")
+	_check(declared_version == version_file, "project.godot version matches VERSION")
+	_check(library.host_version() == version_file, "library reports the host version")
+	_check(library.is_compatible(pkg), "an up-to-date package is compatible")
+
+	var future_pkg := OmnyxPackage.new()
+	future_pkg.manifest = {"id": "future", "version": "1.0.0", "min_omnyx_version": "99.0.0"}
+	_check(not library.is_compatible(future_pkg), "a package needing a newer Omnyx is blocked")
+	_check(
+		library.compatibility_note(future_pkg).contains("99.0.0"),
+		"the block reason names the required version"
+	)
 
 	var world := OmnyxWorld.open_from_package(pkg, pkg.get_entry_world())
 	_check(not world.manifest.is_empty(), "world manifest loads from user://")
@@ -298,6 +326,34 @@ func _run() -> void:
 	main.queue_free()
 	await process_frame
 
+	# A newer release in the feed becomes a pending update with its notes, and a
+	# half-finished install is repaired when the library refreshes.
+	_write_json(TEST_FEED, {
+		"version": "9.9.10",
+		"download_url": TEST_ZIP,
+		"sha256": sha,
+		"size": FileAccess.get_file_as_bytes(TEST_ZIP).size(),
+		"notes": "newer test release",
+	})
+	library.check_updates(true)
+	await process_frame
+	await process_frame
+	_check(library.pending_update_version("exile") == "9.9.10", "a newer feed version is a pending update")
+	_check(
+		str(library.get_pending_update("exile").get("notes", "")) == "newer test release",
+		"pending updates keep their release notes"
+	)
+
+	var exile_dir := TEST_GAMES.path_join("exile")
+	var backup_dir := TEST_GAMES.path_join("exile.backup")
+	var staging_dir := TEST_GAMES.path_join("exile.new")
+	DirAccess.make_dir_recursive_absolute(staging_dir)
+	DirAccess.rename_absolute(exile_dir, backup_dir)
+	library.refresh()
+	_check(DirAccess.dir_exists_absolute(exile_dir), "refresh restores an interrupted install")
+	_check(not DirAccess.dir_exists_absolute(backup_dir), "the backup is consumed after recovery")
+	_check(not DirAccess.dir_exists_absolute(staging_dir), "stale staging folders are cleaned up")
+
 	var update := _watch(library.update_finished)
 	library.update_game("exile")
 	await _wait(update)
@@ -305,6 +361,7 @@ func _run() -> void:
 	_check(bool(update_result[1]), "update succeeds: " + str(update_result[2]))
 	_check(FileAccess.file_exists(save_path), "update keeps the save file")
 	_check(library.is_installed("exile"), "game is still installed after update")
+	_check(library.pending_update_version("exile") == "", "installing the update clears the pending update")
 
 	_check(library.reset_game_data("exile"), "reset data succeeds")
 	_check(not FileAccess.file_exists(save_path), "reset removes the save")
@@ -313,8 +370,58 @@ func _run() -> void:
 	_check(library.uninstall_game("exile"), "uninstall succeeds")
 	_check(not library.is_installed("exile"), "uninstall removes the package")
 
+	# Archives are untrusted input: they may not write outside the package root.
+	_check(_build_evil_zip(), "a traversal test archive can be built")
+	_write_json(TEST_EVIL_FEED, {
+		"version": "1.0.0",
+		"download_url": TEST_EVIL_ZIP,
+		"sha256": FileAccess.get_sha256(TEST_EVIL_ZIP),
+	})
+	library.catalogue = {"games": [
+		{"id": "exile", "feed": TEST_FEED},
+		{"id": "evilgame", "feed": TEST_EVIL_FEED},
+	]}
+	var evil := _watch(library.install_finished)
+	library.install_game("evilgame")
+	await _wait(evil)
+	var evil_result: Array = evil["result"]
+	_check(not bool(evil_result[1]), "a traversal archive is rejected")
+	_check(str(evil_result[2]).contains("unsafe"), "the rejection names the unsafe path")
+	_check(
+		not FileAccess.file_exists(TEST_GAMES.path_join("escaped.txt")),
+		"no file escapes the staging area"
+	)
+
+	# A feed that demands a newer platform is refused before downloading.
+	_write_json(TEST_EVIL_FEED, {
+		"version": "1.0.0",
+		"download_url": TEST_EVIL_ZIP,
+		"sha256": FileAccess.get_sha256(TEST_EVIL_ZIP),
+		"min_omnyx_version": "99.0.0",
+	})
+	var blocked := _watch(library.install_finished)
+	library.install_game("evilgame")
+	await _wait(blocked)
+	var blocked_result: Array = blocked["result"]
+	_check(not bool(blocked_result[1]), "a feed requiring a newer Omnyx is refused")
+	_check(str(blocked_result[2]).contains("99.0.0"), "the refusal names the required version")
+
 	_clean_test_paths()
 	_exit()
+
+
+func _build_evil_zip() -> bool:
+	DirAccess.remove_absolute(TEST_EVIL_ZIP)
+	var packer := ZIPPacker.new()
+	if packer.open(TEST_EVIL_ZIP) != OK:
+		return false
+	if packer.start_file("../escaped.txt") != OK:
+		packer.close()
+		return false
+	packer.write_file("nope".to_utf8_buffer())
+	packer.close_file()
+	packer.close()
+	return true
 
 func _watch(signal_ref: Signal) -> Dictionary:
 	var state := {"done": false, "result": [false, false, ""]}
@@ -378,6 +485,8 @@ func _write_json(path: String, data: Dictionary) -> void:
 func _clean_test_paths() -> void:
 	DirAccess.remove_absolute(TEST_ZIP)
 	DirAccess.remove_absolute(TEST_FEED)
+	DirAccess.remove_absolute(TEST_EVIL_ZIP)
+	DirAccess.remove_absolute(TEST_EVIL_FEED)
 	_remove_tree(TEST_GAMES)
 	_remove_tree(TEST_SAVES)
 	_remove_tree(TEST_CONFIG)
