@@ -153,7 +153,10 @@ The Godot build is keyboard-only: `W`/`S` moves the library selection, `A`/`D` s
 
 Platform releases and game-package releases are independent:
 
-- Omnyx release: the application/runtime version (`VERSION`, mirrored in `project.godot`).
+- Omnyx release: the application/runtime version. The Godot platform reads
+  `application/config/version` from `project.godot`; the root `VERSION` file tracks the
+  Python build and is patch-bumped by its release workflow. The two must agree on
+  major.minor, which a unit test enforces.
 - Game release: a per-game tag (`exile-v<version>`) that publishes `<game-id>-<version>.zip`
   and rewrites `Games/<game-id>/latest.json`.
 

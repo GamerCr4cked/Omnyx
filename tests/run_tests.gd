@@ -831,7 +831,10 @@ func _test_distribution_rules() -> void:
 	var declared := str(ProjectSettings.get_setting("application/config/version", ""))
 	var version_file := FileAccess.get_file_as_string("res://VERSION").strip_edges()
 	_expect(version_file != "", "VERSION file is readable")
-	_expect(declared == version_file, "project.godot version matches VERSION")
+	# VERSION tracks the Python build and is patch-bumped by its release workflow;
+	# project.godot versions the Godot platform. They must not drift by major/minor.
+	_expect(declared != "", "project.godot declares a platform version")
+	_expect(_major_minor(declared) == _major_minor(version_file), "platform and VERSION agree on major.minor")
 	_expect(library.host_version() == version_file, "library exposes the host version")
 	library.free()
 
@@ -866,6 +869,13 @@ func _test_distribution_rules() -> void:
 		var entry: Dictionary = raw
 		var feed := str(entry.get("feed", ""))
 		_expect(feed.begins_with("https://"), "catalogue feed is https: " + str(entry.get("id", "")))
+
+
+func _major_minor(version: String) -> String:
+	var parts := version.split(".")
+	if parts.size() < 2:
+		return version.strip_edges()
+	return parts[0] + "." + parts[1]
 
 
 func _remove_tree(path: String) -> void:
