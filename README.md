@@ -27,7 +27,8 @@ The repository currently contains two implementations during the engine transiti
     │   └── exile/          # Exile manifest, assets, worlds, and release feed
     ├── assets/             # Shared/platform assets used by the engine implementations
     ├── bin/                # Superseded documentation and non-production material
-    │   └── legacy-docs/    # Historical platform notes
+    │   ├── legacy-docs/    # Historical platform notes
+    │   └── legacy/         # Superseded Python roadmap
     ├── docs/               # Current platform, Godot, Python, content, and design docs
     ├── game/               # Python compatibility runtime
     ├── src/                # Godot Omnyx host and shared runtime
