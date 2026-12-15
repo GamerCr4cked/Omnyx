@@ -3,7 +3,7 @@ extends SceneTree
 ## Headless spec tests for the Godot migration slice.
 ##
 ## Run with:
-##   godot --headless --path . --script res://tests/run_tests.gd
+##   godot --headless --path . --script res://tests/godot/run_tests.gd
 ##
 ## These are parity tests, not engine tests: they assert the same world data and
 ## Dream/Tether rules the Python suite already covers.
@@ -835,7 +835,7 @@ func _test_distribution_rules() -> void:
 	# project.godot versions the Godot platform. They must not drift by major/minor.
 	_expect(declared != "", "project.godot declares a platform version")
 	_expect(_major_minor(declared) == _major_minor(version_file), "platform and VERSION agree on major.minor")
-	_expect(library.host_version() == version_file, "library exposes the host version")
+	_expect(library.host_version() == declared, "library exposes the Godot host version")
 	library.free()
 
 	var newer := OmnyxPackage.new()

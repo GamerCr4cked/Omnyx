@@ -28,7 +28,7 @@ The Godot build provides:
 - A platform overlay above every game (Omnyx mark, `Esc`) with resume, display/audio settings, leave game and quit.
 - Shared 640×360 logical rendering canvas with aspect-preserving scaling and F11 fullscreen.
 - Procedural UI artwork, terrain micro-textures and runtime-synthesised audio.
-- Automated Windows executable builds.
+- Automated Godot Windows export artifacts from the Godot CI workflow. The Python compatibility build still publishes the rolling continuous Windows executable.
 
 Games are installed into `user://games/<game-id>/`. Saves live outside the package in
 `user://saves/<game-id>/`, so installing, updating or uninstalling never destroys progress.
@@ -150,6 +150,8 @@ The app renders to a 640×360 logical canvas. The display layer computes a unifo
 The Godot build is keyboard-only: `W`/`S` moves the library selection, `A`/`D` switches tabs, `E` confirms, `Q` opens game actions, `Esc` backs out or opens the platform overlay. `F11` toggles fullscreen. Gameplay controls are owned by each game and never leak into platform menus.
 
 ## 9. Release distinction
+
+The Godot CI workflow validates the project and uploads a Windows export artifact. It currently does not replace the Python rolling continuous release.
 
 Platform releases and game-package releases are independent:
 

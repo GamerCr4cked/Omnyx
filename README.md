@@ -1,175 +1,97 @@
 # OMNYX
 
-**Omnyx is a desktop game platform:** one Windows application with a library of games that launch inside the same app.
+**Omnyx is a desktop game platform. Exile is a separate game that runs inside it.**
 
-**Featured game: Exile** — a pixel-art story RPG about a mage accused of a crime he slept through.
+Omnyx owns the application shell, library, package installation and updates, display/input handling, shared runtime services, and save boundaries. Each game owns its own identity, content, rules, and progression.
 
-> One application. A library of games. A shared runtime.
+## Implementation status
 
-Omnyx is the platform and application; Exile is one game distributed through it. The platform owns the desktop shell, library, display handling, shared runtime services and save infrastructure. Each game owns its own world, content, rules and gameplay.
+The repository currently contains two implementations during the engine transition:
 
-> **Two builds in this repository.** The Godot build (`src/`, `Games/`) is the current
-> platform: keyboard-driven library, downloadable game packages verified by SHA-256, and
-> Exile Arcs I–II. The Python build (`main.py`, `worlds/`) is the legacy reference
-> implementation described below; it is kept until feature parity is confirmed. The
-> downloaded-game library described in *Distribution* applies to the Godot build.
+| Area | Godot platform | Python/pygame build |
+| --- | --- | --- |
+| Role | Primary platform architecture and package-based runtime | Compatibility/reference implementation |
+| Source | project.godot, src/, Games/ | main.py, game/, worlds/ |
+| Game distribution | Versioned packages under Games/<game-id>/, installed under user://games/ | Bundled worlds in the executable |
+| Tests | tests/godot/ | tests/test_*.py |
+| CI | Import, GDScript tests, platform-flow tests, headless boot, Windows export artifact | Unit tests and Windows continuous executable release |
+| Status | Platform library, package lifecycle, overlay, and Exile Arcs I–II are implemented | Still used by the current continuous Windows release workflow |
 
----
+**Important:** the Godot implementation is the intended platform direction, but the current rolling Windows release workflow still packages the Python build. The Python tree must not be removed until the Godot release pipeline replaces it and its release build is verified.
 
-## Project status
+## Repository structure
 
-The current build is an **offline, single-player desktop platform prototype**. It includes a mouse-driven library, in-app game/scene transitions, save-slot selection, a shared 2D runtime and the first playable Exile story content. The game-package downloader and remote catalogue are future work; game content is currently shipped with the application.
+    .
+    ├── .github/workflows/  # Godot CI, Python tests/release, game package publishing
+    ├── Games/              # Independently versioned game source packages
+    │   └── exile/          # Exile manifest, assets, worlds, and release feed
+    ├── assets/             # Shared/platform assets used by the engine implementations
+    ├── bin/                # Superseded documentation and non-production material
+    ├── docs/               # Current platform, Godot, Python, content, and design docs
+    ├── game/               # Python compatibility runtime
+    ├── src/                # Godot Omnyx host and shared runtime
+    ├── tests/
+    │   ├── godot/          # Godot headless and platform-flow tests
+    │   ├── support.py      # Shared Python test fixtures
+    │   └── test_*.py       # Python unittest suite
+    ├── tools/              # Python content generation and world validation tools
+    ├── worlds/             # Python runtime world data; not Godot package source
+    ├── catalogue.json      # Godot host game catalogue
+    ├── main.py             # Python compatibility-build entry point
+    ├── project.godot       # Godot project entry point
+    ├── VERSION             # Python release version; major/minor aligned with Godot
+    └── requirements.txt    # Python compatibility-build dependencies
 
-| Property | Current implementation |
-|---|---|
-| Application | Omnyx desktop app |
-| Engine | Python 3.12 + pygame-ce |
-| Target | Windows 10/11 executable |
-| Rendering | 640×360 logical canvas, aspect-preserving window/fullscreen viewport |
-| Default window | 1280×720; minimum 960×540 |
-| Input | Mouse-driven platform library; keyboard gameplay |
-| Runtime | Shared grid-based 2D runtime |
-| Network | Offline; no remote catalogue or in-app downloads yet |
-| Featured game | Exile — story RPG |
+## Architecture boundaries
 
-### Platform features available now
+- Omnyx host: src/platform/, src/ui/, and src/Main.gd own the platform library, package lifecycle, input setup, and platform overlay.
+- Shared Godot runtime: src/runtime/, src/world/, src/combat/, src/story/, src/audio/, and src/data/ provide reusable services. They must not hard-code Exile story identifiers or character-specific behaviour.
+- Game packages: Games/<game-id>/ is the source of truth for downloadable game content. Package releases are independent from Omnyx application releases.
+- Python compatibility runtime: game/ and worlds/ are kept separate from the Godot package model while the Python executable remains a published build.
+- Shared assets: assets/ contains engine/platform resources; game-specific content belongs in each package's own assets/.
 
-- Mouse-driven desktop library with Omnyx branding, navigation, game cards and a featured-game panel.
-- Game selection, detail view, Play action and save-slot selection.
-- Game scenes transition inside the same Omnyx application window; launching a game does not open a separate game window.
-- Procedural library backdrop and fallback game-cover artwork generated with pygame.
-- Antialiased desktop UI typography, while pixel-style gameplay typography remains available in the game.
-- F11 and Alt+Enter fullscreen toggles.
-- Aspect-preserving fractional scaling from the 640×360 logical canvas; ultrawide and non-16:9 displays use letterboxing rather than stretching.
-- Pointer-coordinate conversion that follows the fitted viewport, keeping mouse interaction aligned at different window sizes and in fullscreen.
-- Windowed dimensions are remembered when leaving fullscreen.
-- Versioned Windows continuous releases, with automated tests and patch-version increments on successful main-branch builds.
+Do not merge Games/ and worlds/: they belong to different runtime implementations and use different content contracts.
 
-### Shared runtime and game features
+## Development
 
-- Grid movement, collision, camera follow, doors and map transitions.
-- Companion AI, party join/stay commands, mood meters and companion instincts.
-- Grid combat, enemy behaviours, spells, health/mana HUD and pause menu.
-- Dialogue, branching choices, quests, banter, items and conditional map overlays through the world SDK.
-- Save slots and autosave stored outside the application install directory.
-- Exile Arc 1: Hollowbrook, interiors, Dreamreach, Stage scenes, tutorial combat and side stories.
-- Procedural environmental micro-textures for terrain and surfaces.
+### Godot
 
----
+Requires Godot 4.7.2.
 
-## Platform architecture
+    godot --path . --editor
+    godot --path .
+    godot --headless --path . --script res://tests/godot/run_tests.gd
+    godot --headless --path . --script res://tests/godot/platform_flow.gd
 
-Omnyx is not Exile with a menu attached.
+### Python compatibility build
 
-| Layer | Responsibility |
-|---|---|
-| **Omnyx desktop app** | Window lifecycle, desktop library, navigation, display scaling, input routing and in-app scene transitions |
-| **Shared runtime** | Reusable rendering, map, actor, combat, UI and save services |
-| **Game SDK / content contract** | Validated manifests, maps, characters, dialogue, quests, items, assets and game metadata |
-| **Individual games** | Their own identity, content, rules, progression, controls and presentation |
+Requires Python 3.12.
 
-The architectural rule is that shared runtime code must not contain Exile-specific characters, story logic or identifiers. Game-specific behaviour belongs in the game's package and data, or in a reusable SDK capability.
+    python -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    python tools\make_art.py
+    python tools\make_test_world.py
+    python main.py
+    python -m unittest discover -s tests -v
 
-### Current distribution model
+## Distribution
 
-Today, the library is local and offline. The current executable bundles the available game content so the app can run without a network connection. The repository's `worlds/` directory contains the current world packages, including Exile and the development template.
-
-### Planned game-package model
-
-The intended platform model is to keep game source packages in the Omnyx repository under `/Games/<game-id>/`, then publish versioned game archives and a catalogue. Omnyx will eventually be able to:
-
-1. Browse available games in a catalogue.
-2. Download a selected game package.
-3. Verify its SHA-256 checksum before installation.
-4. Install it into the user's Omnyx data directory, separate from the app executable.
-5. Launch it inside the existing Omnyx window.
-6. Check for updates, update, repair or uninstall it independently.
-
-**This package manager and remote catalogue are planned, not implemented in the current build.** The current `worlds/` layout and bundled-content release process remain in use until that migration is delivered.
-
-See [docs/PLATFORM.md](docs/PLATFORM.md) for the platform contract and package lifecycle design.
-
----
-
-## Display and controls
-
-### Platform
-
-- **Mouse:** select library entries, game cards, actions and save slots.
-- **F11:** toggle fullscreen.
-- **Alt+Enter:** toggle fullscreen.
-- **Esc:** open the in-game pause menu.
-
-The game renders to a 640×360 logical canvas. Omnyx fits that canvas into the available window or display using a uniform scale. The image is not stretched; a display with a different aspect ratio may show letterboxing.
-
-### Exile gameplay
-
-- **Arrow keys / WASD:** move.
-- **E:** talk, interact, or ask a companion to join/stay.
-- **Q:** hold or release the party.
-- **J / Z:** staff strike.
-- **K / X:** cast Emberlight.
-
----
-
-## Quick start (development)
-
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python tools\make_art.py
-python tools\make_test_world.py
-python main.py
-```
-
-Run the tests:
-
-```powershell
-python -m unittest discover -s tests
-```
-
-Headless check:
-
-```powershell
-python main.py --selftest 120 --screenshot _frame.png
-```
-
-Development flags:
-
-| Flag | Effect |
-|---|---|
-| `--world FOLDER` | launch a world directly instead of opening the library |
-| `--slot 1-3` | choose a manual save slot for direct launch |
-| `--map MAP` | start on a specific map |
-| `--at X,Y` | start on a specific tile (with `--map`) |
-| `--debug` | show the F3 debug overlay |
-| `F11` / `Alt+Enter` | toggle fullscreen |
-| `--selftest FRAMES` | run headless for N frames and exit |
-| `--screenshot PATH` | write the final frame (with `--selftest`) |
-
----
-
-## Windows builds
-
-Every successful update merged into `main` runs the Windows release workflow. It runs the unit tests, increments the patch version in `VERSION`, builds a standalone Windows executable and publishes it to the rolling [continuous release](https://github.com/GamerCr4cked/Omnyx/releases/tag/continuous).
-
-Download the newest `Omnyx-X.Y.Z.exe` from that release. Older versioned builds remain available. Pull requests run tests but do not publish releases; updates on `main` produce releases.
-
----
+- Godot game packages are versioned independently. Exile uses Games/exile/game.json; its package workflow creates exile-v<version> releases and updates Games/exile/latest.json.
+- The Python Windows continuous workflow currently tests, increments VERSION, builds a standalone executable, and updates the rolling continuous release.
+- The Godot CI workflow currently validates the Godot project and uploads a Windows export artifact. It is not yet the replacement for the Python rolling-release workflow.
 
 ## Documentation
 
-| Document | Covers |
-|---|---|
-| [docs/PLATFORM.md](docs/PLATFORM.md) | Platform architecture, app/game separation and planned package lifecycle |
-| [docs/TECH.md](docs/TECH.md) | Runtime architecture, rendering, display, packaging and testing |
-| [docs/SYSTEMS.md](docs/SYSTEMS.md) | Gameplay systems, party, combat, magic, quests and saves |
-| [docs/CONTENT.md](docs/CONTENT.md) | Game content packages, data formats and authoring |
-| [docs/DESIGN.md](docs/DESIGN.md) | Exile premise, cast, story arcs and side stories |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones, implementation status and future work |
-
----
+| Document | Purpose |
+| --- | --- |
+| Platform architecture (docs/PLATFORM.md) | Host/game separation, package contract, install/update lifecycle |
+| Godot implementation (docs/GODOT.md) | Godot project structure, run/test/export commands |
+| Python runtime (docs/PYTHON_RUNTIME.md) | Compatibility build and its release pipeline |
+| Content contract (docs/CONTENT.md) | World and game data formats |
+| Systems (docs/SYSTEMS.md) | Runtime and gameplay systems |
+| Design (docs/DESIGN.md) | Exile premise, cast, story arcs |
+| Roadmap (docs/ROADMAP.md) | Implementation status and next work |
 
 ## Licence
 

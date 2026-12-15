@@ -81,8 +81,13 @@ func _run() -> void:
 	var declared_version := str(ProjectSettings.get_setting("application/config/version", ""))
 	var version_file := FileAccess.get_file_as_string("res://VERSION").strip_edges()
 	_check(version_file != "", "the VERSION file is readable")
-	_check(declared_version == version_file, "project.godot version matches VERSION")
-	_check(library.host_version() == version_file, "library reports the host version")
+	var declared_parts := declared_version.split(".")
+	var file_parts := version_file.split(".")
+	var versions_share_major_minor := declared_parts.size() == 3 and file_parts.size() == 3
+	if versions_share_major_minor:
+		versions_share_major_minor = declared_parts[0] == file_parts[0] and declared_parts[1] == file_parts[1]
+	_check(versions_share_major_minor, "project.godot and VERSION share major.minor")
+	_check(library.host_version() == declared_version, "library reports the Godot host version")
 	_check(library.is_compatible(pkg), "an up-to-date package is compatible")
 
 	var future_pkg := OmnyxPackage.new()
