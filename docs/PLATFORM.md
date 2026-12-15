@@ -16,20 +16,23 @@ The desktop library is a platform surface, not a separate game. Selecting a game
 
 ## 2. Current implementation
 
-The current build provides:
+The Godot build provides:
 
-- Mouse-driven library and game selection.
-- Featured game presentation, generated backdrop and fallback cover art.
-- Save-slot selection and launch actions.
-- In-app scene transitions.
-- Shared 640×360 logical rendering canvas.
-- Uniform aspect-preserving scaling for windowed and fullscreen display modes.
-- F11 and Alt+Enter fullscreen shortcuts.
-- Correct pointer mapping through viewport scale and letterbox offsets.
-- Procedural UI artwork and terrain micro-textures.
-- Automated Windows executable builds published as versioned assets on the rolling `continuous` pre-release.
+- A keyboard-driven library with **Installed** and **Catalogue** tabs.
+- Install, update, reset-save-data and uninstall actions per game.
+- Remote package installs from a per-game JSON feed, with SHA-256 verification.
+- Atomic package replacement that never touches save data.
+- Pending-update detection with the release notes of the newer build.
+- Compatibility gating on each package's `min_omnyx_version`.
+- In-app game launch through the shared runtime, in the same window.
+- A platform overlay above every game (Omnyx mark, `Esc`) with resume, display/audio settings, leave game and quit.
+- Shared 640×360 logical rendering canvas with aspect-preserving scaling and F11 fullscreen.
+- Procedural UI artwork, terrain micro-textures and runtime-synthesised audio.
+- Automated Windows executable builds.
 
-The current distribution remains offline. The executable bundles the currently available game content from `worlds/`. The library does not yet download games, install remote packages, or update individual games.
+Games are installed into `user://games/<game-id>/`. Saves live outside the package in
+`user://saves/<game-id>/`, so installing, updating or uninstalling never destroys progress.
+The executable bundles no game content; it ships the catalogue only.
 
 ## 3. Application responsibilities
 
@@ -44,7 +47,7 @@ The platform owns cross-game capabilities:
 | Runtime | Provide reusable rendering, scene, map, actor, audio and UI services |
 | Saves | Keep user progress outside the executable and isolate saves by game |
 | Distribution | Build and publish the Omnyx application |
-| Package manager (planned) | Download, verify, install, update, repair and remove game packages |
+| Package manager | Download, verify, install, update and remove game packages |
 
 A game owns its identity, game-specific content, rules, progression, user-facing instructions and its control mapping. The platform must not assume every game is a grid RPG or uses Exile's controls.
 
@@ -54,49 +57,78 @@ The shared runtime must remain generic. It must not import game folders or conta
 
 A game can use a supported runtime (the current implementation is grid2d) and a validated content contract. New reusable capabilities belong in the SDK/runtime; game-specific choices belong in that game's package.
 
-The current repository still uses `worlds/` for the bundled world content. The planned `Games/` source layout is a platform distribution milestone, not a claim about the current directory structure.
+Game content lives in `Games/<game-id>/`. The root `worlds/` tree is retained only as the
+mirror used by the legacy Python build; the Godot runtime loads worlds from installed
+packages under `user://games/<game-id>/worlds/`.
 
-## 5. Planned game package format
+## 5. Game package format
 
-The planned repository layout is:
+Games are authored in the repository under `Games/<game-id>/` and published as a zip of
+that folder:
 
 ```text
 Games/
   <game-id>/
     game.json
-    maps/
-    characters/
-    dialogue/
-    quests/
+    worlds/<world-id>/
+      world.json
+      maps/
+      characters/
+      dialogue/
+      quests/
+      story/
+      stages/
     assets/
-    ...
+    latest.json        # published feed, not part of the package
 ```
 
-A package manifest is expected to describe at least:
+A package manifest (`game.json`) declares:
 
-- Stable game ID and display name.
-- Semantic version.
-- Short description and cover asset.
-- Required Omnyx runtime/API compatibility.
-- Entry point or runtime type.
-- Package archive location and SHA-256 digest.
-- Package content and asset references.
+| Field | Purpose |
+|---|---|
+| `id` | Stable game ID; must match the install directory and catalogue entry |
+| `title`, `description`, `author` | Library presentation |
+| `version` | Semantic version compared against the feed |
+| `min_omnyx_version` | Oldest platform build allowed to run the package |
+| `engine` | Runtime family expected by the content |
+| `cover` | Cover image inside `assets/` |
+| `entry_world` | World opened when the game launches |
+| `save_schema_version` | Save format revision |
+| `tags`, `release_notes` | Library metadata and the notes shown on update |
 
-The exact schema must be finalized against the current SDK before package implementation. Do not treat this illustrative layout as an already implemented manifest contract.
+Each published game also has a feed (`Games/<game-id>/latest.json`) consumed by the library:
 
-## 6. Planned install and update lifecycle
+| Field | Purpose |
+|---|---|
+| `version` | Newest published version |
+| `download_url` | Absolute URL of the package zip |
+| `sha256` | Digest of that zip, verified before extraction |
+| `size` | Archive size in bytes, shown while downloading |
+| `notes` | Release notes shown before updating |
+| `published_at` | ISO-8601 publish timestamp |
+| `min_omnyx_version` | Optional platform floor for the release |
 
-1. Omnyx reads a catalogue containing game metadata and versioned package references.
-2. The user selects a game and requests installation.
-3. Omnyx downloads the archive to a temporary staging location.
-4. The package checksum is verified before extraction.
-5. The archive is validated, including path traversal protection and manifest/runtime compatibility.
-6. The package is installed atomically into a per-user data directory, separate from the executable.
-7. The library reflects the installed version and exposes Play, Update, Repair and Uninstall actions.
-8. Updates stage and validate the new version before replacing the old package; saves are preserved.
-9. Uninstall removes the game package but should ask before deleting associated save data.
+## 6. Install and update lifecycle
 
-The intended location is under the user's Omnyx application data directory (for example, `%APPDATA%/Omnyx/Games/<game-id>/<version>/`). The exact final path and rollback strategy will be decided during implementation.
+1. The library reads the bundled catalogue, which maps each game ID to its feed URL and
+   display metadata.
+2. The user selects a game and requests install (Catalogue tab, `E`).
+3. The feed is fetched and validated; a release requiring a newer Omnyx is refused before
+   anything is downloaded.
+4. The archive is downloaded to a staging folder under `user://games/`.
+5. The SHA-256 digest is verified before extraction. Feeds without a digest are accepted
+   with a warning, and a mismatch is always fatal.
+6. Archive entries are validated: absolute paths, drive letters and `..` segments reject
+   the whole archive; oversized archives are refused.
+7. The package is extracted to `<id>.new`, and `game.json` must exist with a matching `id`.
+8. The current install is renamed to `<id>.backup`, the new tree is moved into place, and
+   the backup is deleted. A crash between those steps is repaired on the next refresh.
+9. The library re-reads the install directory and shows the new version; saves are untouched.
+
+Opening the library re-checks installed games' feeds (throttled to one check every two
+minutes). A newer version appears as `UPDATE TO vX` with its release notes; installing it
+clears the pending update. Uninstall removes the package and leaves saves behind, so
+`RESET SAVE DATA` is a separate, confirmed action.
 
 ## 7. Security and reliability requirements
 
@@ -113,34 +145,41 @@ The intended location is under the user's Omnyx application data directory (for 
 
 ## 8. Display and interaction contract
 
-The app renders to a 640×360 logical canvas. The display layer computes a uniform scale that fits the available window/display, centres the viewport and preserves the 16:9 aspect ratio. Non-16:9 displays may have letterboxing; the image must not be stretched or cropped.
+The app renders to a 640×360 logical canvas. The display layer computes a uniform scale that fits the available window/display, centres the viewport and preserves the 16:9 aspect ratio. Non-16:9 displays have letterboxing; the image is never stretched or cropped.
 
-Pointer coordinates must be mapped through the same viewport size and offset used for rendering. Platform UI uses mouse interaction; gameplay controls are owned by each game. F11 and Alt+Enter toggle fullscreen, and the last windowed size is restored when leaving fullscreen.
+The Godot build is keyboard-only: `W`/`S` moves the library selection, `A`/`D` switches tabs, `E` confirms, `Q` opens game actions, `Esc` backs out or opens the platform overlay. `F11` toggles fullscreen. Gameplay controls are owned by each game and never leak into platform menus.
 
 ## 9. Release distinction
 
-The Omnyx continuous release publishes the **platform executable**. It currently bundles the available `worlds/` content. In the future, platform releases and game-package releases/catalogue entries should be independent:
+Platform releases and game-package releases are independent:
 
-- Omnyx release: application/runtime version.
-- Game release: individual game package version.
-- Runtime compatibility: declared by each game package.
+- Omnyx release: the application/runtime version (`VERSION`, mirrored in `project.godot`).
+- Game release: a per-game tag (`exile-v<version>`) that publishes `<game-id>-<version>.zip`
+  and rewrites `Games/<game-id>/latest.json`.
 
-A game content update should not require rebuilding the entire platform once remote packages are implemented.
+The `package-exile.yml` workflow publishes on every push to `main` that touches
+`Games/exile/**`, skipping versions that already have a release. A game content update
+therefore never requires rebuilding the platform executable.
 
 ## 10. Implementation status
 
 | Capability | Status |
 |---|---|
-| Desktop library and mouse navigation | Implemented |
-| In-app game scene transition | Implemented |
-| Fullscreen and fractional viewport scaling | Implemented |
-| Procedural platform visuals and terrain textures | Implemented |
-| Continuous versioned Windows platform builds | Implemented |
-| Per-game remote catalogue | Planned |
-| `Games/<game-id>/` source package migration | Planned |
-| Game archive publishing and SHA-256 verification | Planned |
-| Download/install/update/repair/uninstall | Planned |
-| Independent game package releases | Planned |
+| Desktop library and keyboard navigation | Implemented |
+| In-app game launch and return | Implemented |
+| Platform overlay (resume, settings, leave, quit) | Implemented |
+| Fullscreen and aspect-preserving scaling | Implemented |
+| Procedural platform visuals, terrain and audio | Implemented |
+| Per-game remote catalogue | Implemented |
+| `Games/<game-id>/` source packages | Implemented |
+| Game archive publishing and SHA-256 verification | Implemented |
+| Install / update / reset data / uninstall | Implemented |
+| Pending-update detection and release notes | Implemented |
+| Platform-version compatibility gating | Implemented |
+| Independent game package releases | Implemented |
+| Repair (reinstall without a feed change) | Not implemented |
+| Delta or incremental updates | Not implemented |
+| In-app catalogue refresh from a remote index | Not implemented |
 | Per-game control configuration and controller support | Future design work |
 
 This status table is authoritative: planned items must not be presented as current features in the README or release notes.

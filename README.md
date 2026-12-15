@@ -8,6 +8,12 @@
 
 Omnyx is the platform and application; Exile is one game distributed through it. The platform owns the desktop shell, library, display handling, shared runtime services and save infrastructure. Each game owns its own world, content, rules and gameplay.
 
+> **Two builds in this repository.** The Godot build (`src/`, `Games/`) is the current
+> platform: keyboard-driven library, downloadable game packages verified by SHA-256, and
+> Exile Arcs I–II. The Python build (`main.py`, `worlds/`) is the legacy reference
+> implementation described below; it is kept until feature parity is confirmed. The
+> downloaded-game library described in *Distribution* applies to the Godot build.
+
 ---
 
 ## Project status

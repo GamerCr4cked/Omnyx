@@ -55,6 +55,7 @@ func _init() -> void:
 	_test_arc2_story_chain()
 	_test_arc2_content_wiring()
 	_test_presentation_assets()
+	_test_distribution_rules()
 	print("")
 	if failures == 0:
 		print("OK  %d checks passed" % checks)
@@ -821,6 +822,50 @@ func _test_presentation_assets() -> void:
 	player._speaker = "ren"
 	_expect(player._speaker_label() == "REN", "stage speaker tag uses the display name")
 	player.free()
+
+
+## Distribution rules that decide whether a package may be installed or run.
+func _test_distribution_rules() -> void:
+	var library := GameLibrary.new()
+
+	var declared := str(ProjectSettings.get_setting("application/config/version", ""))
+	var version_file := FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	_expect(version_file != "", "VERSION file is readable")
+	_expect(declared == version_file, "project.godot version matches VERSION")
+	_expect(library.host_version() == version_file, "library exposes the host version")
+	library.free()
+
+	var newer := OmnyxPackage.new()
+	newer.manifest = {"id": "x", "version": "1.0.0", "min_omnyx_version": "99.0.0"}
+	var checker := GameLibrary.new()
+	_expect(not checker.is_compatible(newer), "newer requirement blocks the package")
+	_expect(checker.compatibility_note(newer).contains("99.0.0"), "block names the requirement")
+	newer.manifest = {"id": "x", "version": "1.0.0", "min_omnyx_version": "0.0.1"}
+	_expect(checker.is_compatible(newer), "older requirement is satisfied")
+	newer.manifest = {"id": "x", "version": "1.0.0"}
+	_expect(checker.is_compatible(newer), "missing requirement defaults to compatible")
+
+	_expect(checker._is_safe_archive_entry("maps/road.json"), "relative package paths are safe")
+	_expect(not checker._is_safe_archive_entry("../escape.txt"), "parent traversal is unsafe")
+	_expect(not checker._is_safe_archive_entry("maps/../../escape.txt"), "nested traversal is unsafe")
+	_expect(not checker._is_safe_archive_entry("/etc/passwd"), "absolute paths are unsafe")
+	_expect(not checker._is_safe_archive_entry("C:/Windows/evil.dll"), "drive paths are unsafe")
+	_expect(not checker._is_safe_archive_entry(""), "empty entries are unsafe")
+
+	_expect(checker._version_compare("0.2.0", "0.1.0") > 0, "version compare orders releases")
+	_expect(checker._version_compare("0.1.0", "0.1.0") == 0, "version compare matches equals")
+	_expect(checker._version_compare("1.0", "1.0.1") < 0, "version compare pads short versions")
+	checker.free()
+
+	var catalogue_text := FileAccess.get_file_as_string("res://catalogue.json")
+	var catalogue: Variant = JSON.parse_string(catalogue_text)
+	_expect(typeof(catalogue) == TYPE_DICTIONARY, "catalogue.json parses")
+	var games: Array = (catalogue as Dictionary).get("games", [])
+	_expect(games.size() > 0, "catalogue lists at least one game")
+	for raw in games:
+		var entry: Dictionary = raw
+		var feed := str(entry.get("feed", ""))
+		_expect(feed.begins_with("https://"), "catalogue feed is https: " + str(entry.get("id", "")))
 
 
 func _remove_tree(path: String) -> void:
