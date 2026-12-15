@@ -1,0 +1,71 @@
+{
+  "id": "accusation",
+  "on_complete": {
+    "stage": "exile_sequence"
+  },
+  "lines": [
+    {
+      "speaker": "narrator",
+      "text": "The hall is full. Nobody asks Ren why he is here. They already think they know."
+    },
+    {
+      "speaker": "osric",
+      "text": "The well turned black before dawn. The animals broke their pens. Half this village woke from the same dream."
+    },
+    {
+      "speaker": "mira",
+      "text": "Ren was home. I saw him before sunrise. He did not do this."
+    },
+    {
+      "speaker": "fen",
+      "text": "I was outside his house. Nothing came out. I swear it."
+    },
+    {
+      "speaker": "osric",
+      "text": "Then explain the voice the whole village heard."
+    },
+    {
+      "speaker": "ren",
+      "text": "",
+      "choices": [
+        {
+          "text": "I did not curse the well.",
+          "goto": "deny",
+          "set": {
+            "accusation_response": "deny"
+          }
+        },
+        {
+          "text": "Tell me what happened before you blame me.",
+          "goto": "question",
+          "set": {
+            "accusation_response": "question"
+          }
+        }
+      ]
+    },
+    {
+      "label": "deny",
+      "speaker": "osric",
+      "text": "I believe you may be telling the truth. That does not make you safe to keep here.",
+      "goto": "end",
+      "set": {
+        "accusation_resolved": true
+      }
+    },
+    {
+      "label": "question",
+      "speaker": "osric",
+      "text": "The water darkened first. Then the animals. Then the dreams. You were at the center of it.",
+      "goto": "end",
+      "set": {
+        "accusation_resolved": true
+      }
+    },
+    {
+      "label": "end",
+      "speaker": "narrator",
+      "text": "The hall decides without another word. The road is waiting."
+    }
+  ]
+}

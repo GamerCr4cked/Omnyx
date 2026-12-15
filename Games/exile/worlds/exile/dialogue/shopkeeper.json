@@ -1,0 +1,13 @@
+{
+  "id": "shopkeeper",
+  "lines": [
+    {
+      "speaker": "shopkeeper",
+      "text": "If you need rope, lamp oil, or a dry place to sit, ask. I keep the useful things near the counter."
+    },
+    {
+      "speaker": "shopkeeper",
+      "text": "And if the council is asking questions, I heard nothing. I sell goods, not opinions."
+    }
+  ]
+}

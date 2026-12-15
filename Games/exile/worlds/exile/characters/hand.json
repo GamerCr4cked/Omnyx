@@ -1,0 +1,23 @@
+{
+  "id": "hand",
+  "name": "The Warden's Hand",
+  "sprite": "warden.png",
+  "health": 20,
+  "ai": {
+    "follow_distance": 2,
+    "stance": "vanguard"
+  },
+  "instinct": {
+    "type": "force",
+    "range": 2,
+    "tags": [
+      "breakable",
+      "barrier"
+    ]
+  },
+  "moods": {
+    "trust": 1,
+    "warmth": 1,
+    "tension": 8
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "osric",
+  "name": "Warden Osric",
+  "sprite": "warden.png",
+  "health": 10,
+  "ai": {
+    "follow_distance": 2,
+    "stance": "support"
+  },
+  "instinct": {
+    "type": "illusion",
+    "range": 2,
+    "tags": [
+      "false_wall"
+    ]
+  },
+  "moods": {
+    "trust": 1,
+    "warmth": 0,
+    "tension": 7
+  }
+}

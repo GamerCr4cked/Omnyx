@@ -1,0 +1,23 @@
+{
+  "id": "bram",
+  "name": "Bram",
+  "sprite": "bram.png",
+  "health": 18,
+  "ai": {
+    "follow_distance": 3,
+    "stance": "vanguard"
+  },
+  "instinct": {
+    "type": "force",
+    "range": 2,
+    "tags": [
+      "breakable",
+      "barrier"
+    ]
+  },
+  "moods": {
+    "trust": 3,
+    "warmth": 2,
+    "tension": 4
+  }
+}

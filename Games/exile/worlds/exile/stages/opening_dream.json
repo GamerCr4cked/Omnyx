@@ -1,0 +1,40 @@
+{
+  "id": "opening_dream",
+  "title": "A Dream That Was Not Private",
+  "mode": "stage",
+  "set": "dream_void",
+  "cast": {
+    "ren": "front"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "push_in",
+      "text": "A dark circle opens where the ceiling should be. The room has no walls anymore."
+    },
+    {
+      "speaker": "nature",
+      "focus": "ren",
+      "camera": "hold",
+      "text": "You are the hand. The hand does not decide. We do not need you to decide."
+    },
+    {
+      "speaker": "ren",
+      "focus": "ren",
+      "camera": "pull_out",
+      "text": "Who are you?"
+    },
+    {
+      "speaker": "nature",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "You will see what you can reach. When you wake, the place will remember."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "intro_seen": true
+    }
+  }
+}

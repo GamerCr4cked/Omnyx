@@ -1,0 +1,38 @@
+{
+  "id": "arc1_main",
+  "title": "Exile — Arc 1",
+  "type": "main",
+  "requires": {
+    "flags": {
+      "intro_seen": true
+    }
+  },
+  "steps": [
+    {
+      "id": "inspect_house",
+      "text": "Examine the notebook, workbench and window in Ren's house."
+    },
+    {
+      "id": "solve_dream_door",
+      "text": "Sleep in your bed. In the dream, open the sealed door."
+    },
+    {
+      "id": "face_accusation",
+      "text": "Go to Hollowbrook Hall and answer the accusation."
+    },
+    {
+      "id": "survive_wolf",
+      "text": "Defend yourself against the wolf on the north road."
+    },
+    {
+      "id": "reach_camp",
+      "text": "Open the bramble with Emberlight and reach the first camp."
+    }
+  ],
+  "reward": {
+    "xp": 100,
+    "flags": {
+      "arc1_main_complete": true
+    }
+  }
+}

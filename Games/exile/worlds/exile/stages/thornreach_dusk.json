@@ -1,0 +1,30 @@
+{
+  "id": "thornreach_dusk",
+  "sky": [
+    58,
+    42,
+    60
+  ],
+  "far": [
+    104,
+    66,
+    72
+  ],
+  "mid": [
+    76,
+    54,
+    62
+  ],
+  "ground": [
+    40,
+    32,
+    36
+  ],
+  "foreground": [
+    18,
+    14,
+    20
+  ],
+  "fire_x": 470,
+  "particles": "dust"
+}

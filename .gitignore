@@ -29,3 +29,17 @@ desktop.ini
 # Dev artefacts
 _*.png
 _*.log
+
+# Godot
+.godot/
+.godot/**
+export/
+*.translation
+
+# Game packages ship raw (downloaded zips have no import metadata)
+Games/**/*.import
+Games/**/*.uid
+
+
+# Godot editor screenshots
+_*.png.import

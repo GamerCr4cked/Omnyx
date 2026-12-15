@@ -1,0 +1,16 @@
+{
+  "id": "emberlight",
+  "name": "Emberlight",
+  "element": "fire",
+  "mana": 2,
+  "cooldown": 0.75,
+  "damage": 4,
+  "range": 4,
+  "reach": 4,
+  "projectile": true,
+  "opens": [
+    "bramble",
+    "dark"
+  ],
+  "description": "A small flame. It burns away what has grown over the road."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "rope",
+  "name": "Rope",
+  "stack_size": 5,
+  "kind": "tool",
+  "consumable": false,
+  "description": "A length of sturdy rope."
+}

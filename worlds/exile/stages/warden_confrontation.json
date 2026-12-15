@@ -1,0 +1,62 @@
+{
+  "id": "warden_confrontation",
+  "title": "The Warden's Hand",
+  "mode": "stage",
+  "set": "chapel_dark",
+  "cast": {
+    "hand": "front",
+    "ren": "front",
+    "fen": "mid",
+    "mira": "mid",
+    "ysolde": "back"
+  },
+  "shots": [
+    {
+      "speaker": "narrator",
+      "focus": "hand",
+      "camera": "push_in",
+      "text": "A figure waits at the altar with a lantern and a drawn blade. The lantern is the only dry thing in the room."
+    },
+    {
+      "speaker": "hand",
+      "focus": "hand",
+      "camera": "hold",
+      "text": "You were supposed to break on the north road. Instead you burned through it and walked into my town."
+    },
+    {
+      "speaker": "ren",
+      "focus": "ren",
+      "camera": "hold",
+      "text": "You carried the accusation into Hollowbrook."
+    },
+    {
+      "speaker": "hand",
+      "focus": "hand",
+      "camera": "pan_left",
+      "text": "I carried a story. The council did the rest. That is what a hand is for."
+    },
+    {
+      "speaker": "ysolde",
+      "focus": "ysolde",
+      "camera": "hold",
+      "text": "Then tell us whose hand you are."
+    },
+    {
+      "speaker": "hand",
+      "focus": "hand",
+      "camera": "push_in",
+      "text": "Someone who collects old names. You will meet them soon enough."
+    },
+    {
+      "speaker": "narrator",
+      "focus": "ren",
+      "camera": "fade",
+      "text": "The lantern goes out. The blade does not."
+    }
+  ],
+  "on_complete": {
+    "set": {
+      "arc2_confrontation_seen": true
+    }
+  }
+}

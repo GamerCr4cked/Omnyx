@@ -1,0 +1,23 @@
+{
+  "id": "perrin",
+  "name": "Perrin",
+  "sprite": "bram.png",
+  "health": 14,
+  "ai": {
+    "follow_distance": 2,
+    "stance": "support"
+  },
+  "instinct": {
+    "type": "force",
+    "range": 2,
+    "tags": [
+      "breakable",
+      "barrier"
+    ]
+  },
+  "moods": {
+    "trust": 5,
+    "warmth": 6,
+    "tension": 1
+  }
+}

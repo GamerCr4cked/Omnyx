@@ -1,0 +1,18 @@
+{
+  "id": "wolf",
+  "name": "Road Wolf",
+  "sprite": "wolf.png",
+  "health": 12,
+  "damage": 2,
+  "speed": 0.38,
+  "aggro": 5,
+  "range": 1,
+  "windup": 0.35,
+  "recover": 0.55,
+  "leash": 12,
+  "xp": 15,
+  "tags": [
+    "beast",
+    "wolf"
+  ]
+}
