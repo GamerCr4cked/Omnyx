@@ -27,6 +27,7 @@ The repository currently contains two implementations during the engine transiti
     │   └── exile/          # Exile manifest, assets, worlds, and release feed
     ├── assets/             # Shared/platform assets used by the engine implementations
     ├── bin/                # Superseded documentation and non-production material
+    │   └── legacy-docs/    # Historical platform notes
     ├── docs/               # Current platform, Godot, Python, content, and design docs
     ├── game/               # Python compatibility runtime
     ├── src/                # Godot Omnyx host and shared runtime
@@ -91,7 +92,7 @@ Requires Python 3.12.
 | Content contract (docs/CONTENT.md) | World and game data formats |
 | Systems (docs/SYSTEMS.md) | Runtime and gameplay systems |
 | Design (docs/DESIGN.md) | Exile premise, cast, story arcs |
-| Roadmap (docs/ROADMAP.md) | Implementation status and next work |
+| Historical Python roadmap (bin/legacy/ROADMAP-PYTHON.md) | Superseded planning record |
 
 ## Licence
 
