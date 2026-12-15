@@ -21,7 +21,8 @@ The Python/pygame implementation is retained as a compatibility/reference build 
 | worlds/ | Python world packages, including Exile and the neutral template |
 | assets/ | Shared fonts, atlas, shaders and art used by the Python build |
 | tools/ | World generation and validation utilities |
-| tests/python/ | Python unittest suite |
+| tests/test_*.py | Python unittest suite |
+| tests/support.py | Headless pygame test fixtures |
 | requirements.txt | Python runtime dependencies |
 
 The Python world schema and the Godot game-package schema are separate. Do not move Python worlds into Games/ without implementing and testing a content migration.
@@ -34,7 +35,7 @@ The Python world schema and the Godot game-package schema are separate. Do not m
     python tools\make_art.py
     python tools\make_test_world.py
     python main.py
-    python -m unittest discover -s tests/python -v
+    python -m unittest discover -s tests -v
 
 Headless smoke test:
 

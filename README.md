@@ -13,7 +13,7 @@ The repository currently contains two implementations during the engine transiti
 | Role | Primary platform architecture and package-based runtime | Compatibility/reference implementation |
 | Source | project.godot, src/, Games/ | main.py, game/, worlds/ |
 | Game distribution | Versioned packages under Games/<game-id>/, installed under user://games/ | Bundled worlds in the executable |
-| Tests | tests/godot/ | tests/python/ |
+| Tests | tests/godot/ | tests/test_*.py |
 | CI | Import, GDScript tests, platform-flow tests, headless boot, Windows export artifact | Unit tests and Windows continuous executable release |
 | Status | Platform library, package lifecycle, overlay, and Exile Arcs I–II are implemented | Still used by the current continuous Windows release workflow |
 
@@ -32,7 +32,8 @@ The repository currently contains two implementations during the engine transiti
     ├── src/                # Godot Omnyx host and shared runtime
     ├── tests/
     │   ├── godot/          # Godot headless and platform-flow tests
-    │   └── python/         # Python unittest suite
+    │   ├── support.py      # Shared Python test fixtures
+    │   └── test_*.py       # Python unittest suite
     ├── tools/              # Python content generation and world validation tools
     ├── worlds/             # Python runtime world data; not Godot package source
     ├── catalogue.json      # Godot host game catalogue
@@ -72,7 +73,7 @@ Requires Python 3.12.
     python tools\make_art.py
     python tools\make_test_world.py
     python main.py
-    python -m unittest discover -s tests/python -v
+    python -m unittest discover -s tests -v
 
 ## Distribution
 
