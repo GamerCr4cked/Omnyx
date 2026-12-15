@@ -1,8 +1,8 @@
 {
-  "version": "0.1.0",
-  "download_url": "https://github.com/GamerCr4cked/Omnyx/releases/download/exile-v0.1.0/exile-0.1.0.zip",
-  "sha256": "",
-  "size": 0,
-  "notes": "Initial playable slice: house, dream, road, wolf, bramble, camp arrival, accusation, and exile sequence.",
-  "published_at": "2026-12-10T00:00:00Z"
+  "version": "0.2.0",
+  "download_url": "https://github.com/GamerCr4cked/Omnyx/releases/download/exile-v0.2.0/exile-0.2.0.zip",
+  "sha256": "ab5fb6e86585ea0ebab5c5b223f4c22055750d1b885d50df7a24bec6325116c0",
+  "size": 60224,
+  "notes": "Arc II: The Seeded Rumor. Thornreach opens its south gate: the Lampside Inn, the market, the Sunken Chapel, and the agent who carried the accusation into Hollowbrook.",
+  "published_at": "2026-12-15T07:22:33Z"
 }
