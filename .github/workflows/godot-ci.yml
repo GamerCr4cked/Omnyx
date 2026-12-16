@@ -1,8 +1,8 @@
-name: Godot migration CI
+name: Godot CI
 
 on:
   push:
-    branches: [godot-migration]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -108,6 +108,6 @@ jobs:
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: omnyx-godot-windows
+          name: omnyx-windows
           path: build/windows/
           if-no-files-found: error
